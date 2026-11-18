@@ -5,6 +5,7 @@
 
 # Data, models, MLflow tracking, and agent tooling
 ml/data/raw/
+ml/data/processed/
 models/
 mlruns/
 .agent-tooling/
