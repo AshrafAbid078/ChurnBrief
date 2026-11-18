@@ -1,0 +1,1 @@
+"""ChurnBrief FastAPI application package."""

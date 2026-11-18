@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-and-test:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: apps/web/package.json
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+
+      - name: Install ML dependencies
+        run: uv sync --project ml --python 3.12 --locked
+
+      - name: Install API dependencies
+        run: uv sync --project apps/api --python 3.12 --locked
+
+      - name: Install Web dependencies
+        run: pnpm --dir apps/web install --frozen-lockfile
+
+      - name: Run lint
+        run: python scripts/run.py lint
+
+      - name: Run tests
+        run: python scripts/run.py test

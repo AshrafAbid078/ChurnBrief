@@ -1,0 +1,46 @@
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Data, models, MLflow tracking, and agent tooling
+ml/data/raw/
+models/
+mlruns/
+.agent-tooling/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.installed.cfg
+*.egg
+.Python
+dist/
+build/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.hypothesis/
+.coverage
+htmlcov/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+next-env.d.ts
+
+# Celery and local runner state
+celerybeat-schedule*
+.pids/
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db

@@ -1,0 +1,42 @@
+[project]
+name = "churnbrief-api"
+version = "0.1.0"
+description = "FastAPI backend and Celery worker for ChurnBrief."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "churnbrief-ml",
+  "fastapi>=0.115.0",
+  "uvicorn[standard]>=0.30.0",
+  "pydantic>=2.9.0",
+  "pydantic-settings>=2.5.0",
+  "sqlalchemy>=2.0.35",
+  "psycopg[binary]>=3.2.0",
+  "alembic>=1.13.0",
+  "celery>=5.4.0",
+  "redis>=5.0.0",
+  "argon2-cffi>=23.1.0",
+  "python-multipart>=0.0.12",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=8.3.0",
+  "httpx>=0.27.0",
+  "ruff>=0.7.0",
+  "hypothesis>=6.115.0",
+]
+
+[tool.uv.sources]
+churnbrief-ml = { path = "../../ml", editable = true }
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
