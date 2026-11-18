@@ -124,6 +124,10 @@ churnbrief/
 
 ### Available after P7
 
+- **Public homepage:** `/` explains ChurnBrief and shows a fixed IBM Telco model v1 snapshot. The demo dashboard link uses the existing sign-in flow for protected pages.
+
+- **M1 review:** Dashboard results enforce the configured high-risk threshold, and the histogram marks thresholds at their exact positions. Navigation keeps the requested query string through sign-in. Workspace and logout errors expose retry states. Windows CI provisions PostgreSQL 16 and Redis 7 for integration tests.
+
 - **M1 Frontend (`apps/web/`, `docs/DESIGN-UI.md`):** Design specification in `docs/DESIGN-UI.md`; single-source-of-truth honesty/evidence labels (`apps/web/src/lib/labels.ts`) and tabular formatters (`apps/web/src/lib/format.ts`); typed OpenAPI client with cookie auth, double-submit CSRF (`X-CSRF-Token`), and 401 redirect handling (`apps/web/src/lib/api/{types,client,queries}.ts`); offline-safe styling (`apps/web/src/app/{layout.tsx,globals.css}` without external Google font fetching); role-aware `AppShell` navigation + readiness banner (`apps/web/src/components/{AppShell,Providers,ui/*}.tsx`); Recharts visualizations (`ProbabilityHistogramChart`, `ContractExposureChart`, `ShapBarChart`, `CalibrationCurveChart`, `GlobalShapChart` with `isAnimationActive={false}`); M1 pages (`/`, `/login`, `/dashboard`, `/customers`, `/customers/[id]`, `/model`) and M2/M3 navigation placeholders (`/batches`, `/campaigns`); static checks (`apps/web/tests/scaffold.test.mjs`) and live Playwright E2E smoke test (`apps/web/playwright.config.ts`, `apps/web/tests/e2e/m1.spec.ts`).
 
 ### Available after P6
@@ -280,6 +284,24 @@ Skipped or deferred: ...
 Latest migration: <revision or none>
 Open questions or spec conflicts: ...
 ```
+
+### 2026-11-18, Public homepage
+
+Built: Added a public homepage at `/` with a labeled demo risk breakdown, a feature overview, and entry points to sign-in and the protected dashboard. Added a homepage link to the sign-in page.
+Commands run and results: Frontend lint, type checking, four web tests, and the production build passed. Both Playwright tests passed against the local production build. Verified the homepage at widths of 320, 390, 768, and 1440 pixels and inspected desktop and mobile screenshots.
+Skills and tools used: Existing ChurnBrief design tokens, pnpm, and Playwright.
+Skipped or deferred: None for the homepage.
+Latest migration: `0001_baseline`.
+Open questions or spec conflicts: None.
+
+### 2026-11-18, M1 review
+
+Built: Polished the M1 workspace, sign-in, KPI strip, customer filters and tables, and chart presentation. Fixed the high-risk query, malformed CSRF input handling, staged-model readiness verification, and browser session recovery. Added native Windows PostgreSQL and Redis provisioning to CI.
+Commands run and results: `python scripts/run.py lint` and `python scripts/run.py test` passed with 56 ML, 18 API, and 4 web tests. `pnpm --dir apps/web build` and the live production Playwright flow passed. Verified model v1, PostgreSQL, and Redis on `/ready`. Playwright covered sign-in, query return, dashboard, filters, SHAP, model info, mobile overflow, and logout retry. Verified the CI startup commands using isolated local Windows PostgreSQL 16.16 and Redis 7.4.11 processes. The hosted Actions job is pending execution.
+Skills and tools used: Impeccable context and detector, Web Interface Guidelines and Differential Review instructions, local Playwright, and the Windows toolchain. Review notes and screenshots are in `.agent-tooling/m1-review/`.
+Skipped or deferred: M2 uploads and background scoring and M3 campaigns remain scheduled for their build prompts. A live model rollout was not conducted against the demo database.
+Latest migration: `0001_baseline`.
+Open questions or spec conflicts: None introduced during this review.
 
 ### 2026-11-18, P7
 Built: M1 frontend design spec (`docs/DESIGN-UI.md`) and Next.js App Router UI (`apps/web/src/`): single-source honesty/exposure labels (`lib/labels.ts`), tabular formatters (`lib/format.ts`), cookie/CSRF typed API client and TanStack Query hooks (`lib/api/{types,client,queries}.ts`), offline-safe `layout.tsx` & `globals.css` (removed `next/font/google`), `Providers`, role-aware `AppShell` with readiness banner & mobile menu, `ui/{Badges,States,Icons}`, Recharts charts (`ProbabilityHistogramChart`, `ContractExposureChart`, `ShapBarChart`, `CalibrationCurveChart`, `GlobalShapChart`), M1 routes (`page.tsx`, `login`, `dashboard`, `customers`, `customers/[id]`, `model`), M2/M3 placeholder views (`batches`, `campaigns`), static honesty tests (`tests/scaffold.test.mjs`), and Playwright E2E suite (`playwright.config.ts`, `tests/e2e/m1.spec.ts`).

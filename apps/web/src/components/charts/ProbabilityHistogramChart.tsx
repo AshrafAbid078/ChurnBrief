@@ -4,14 +4,14 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
 import type { HistogramBin } from "@/lib/api/types";
-import { formatInteger } from "@/lib/format";
+import { formatInteger, formatProbability } from "@/lib/format";
 import { EvidenceBadge } from "../ui/Badges";
 
 interface HistogramChartProps {
@@ -20,15 +20,7 @@ interface HistogramChartProps {
   mediumThreshold: number;
 }
 
-function getBinColor(binStart: number, mediumThreshold: number, highThreshold: number) {
-  if (binStart >= highThreshold) {
-    return "#b91c1c";
-  }
-  if (binStart >= mediumThreshold) {
-    return "#d97706";
-  }
-  return "#1e40af";
-}
+const axisPercent = new Intl.NumberFormat("en-US", { style: "percent" });
 
 export function ProbabilityHistogramChart({
   bins,
@@ -36,22 +28,20 @@ export function ProbabilityHistogramChart({
   mediumThreshold,
 }: HistogramChartProps) {
   const data = bins.map((b) => ({
-    label: `${Math.round(b.bin_start * 100)}–${Math.round(b.bin_end * 100)}%`,
+    center: (b.bin_start + b.bin_end) / 2,
     count: b.count,
-    binStart: b.bin_start,
+    label: `${axisPercent.format(b.bin_start)}–${axisPercent.format(b.bin_end)}`,
   }));
 
   return (
-    <section className="rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5">
+    <section className="h-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-[var(--ink-primary)]">
             Predicted Churn Probability Distribution
           </h2>
           <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
-            Customer counts across 10% calibrated probability bins. Thresholds:{" "}
-            {Math.round(mediumThreshold * 100)}% Medium,{" "}
-            {Math.round(highThreshold * 100)}% High.
+            Customer counts in 10-percentage-point probability ranges.
           </p>
         </div>
         <EvidenceBadge kind="predicted" />
@@ -65,7 +55,11 @@ export function ProbabilityHistogramChart({
           >
             <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" vertical={false} />
             <XAxis
-              dataKey="label"
+              type="number"
+              dataKey="center"
+              domain={[0, 1]}
+              ticks={[0, 0.25, 0.5, 0.75, 1]}
+              tickFormatter={(value: number) => axisPercent.format(value)}
               tick={{ fill: "#475569", fontSize: 11 }}
               tickLine={false}
               axisLine={{ stroke: "#cbd5e1" }}
@@ -78,6 +72,7 @@ export function ProbabilityHistogramChart({
               width={44}
             />
             <Tooltip
+              labelFormatter={(_, entries) => entries[0]?.payload.label ?? ""}
               formatter={(value) => [
                 `${formatInteger(Number(value ?? 0))} customers`,
                 "Count",
@@ -88,14 +83,9 @@ export function ProbabilityHistogramChart({
                 fontSize: "12px",
               }}
             />
-            <Bar dataKey="count" radius={[4, 4, 0, 0]} isAnimationActive={false}>
-              {data.map((entry) => (
-                <Cell
-                  key={entry.label}
-                  fill={getBinColor(entry.binStart, mediumThreshold, highThreshold)}
-                />
-              ))}
-            </Bar>
+            <Bar dataKey="count" fill="#1e40af" radius={[3, 3, 0, 0]} maxBarSize={32} isAnimationActive={false} />
+            <ReferenceLine x={mediumThreshold} stroke="#b45309" strokeDasharray="5 4" strokeWidth={2} />
+            <ReferenceLine x={highThreshold} stroke="#b91c1c" strokeDasharray="5 4" strokeWidth={2} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -103,15 +93,15 @@ export function ProbabilityHistogramChart({
       <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-[var(--ink-secondary)]">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-xs bg-[#1e40af]" aria-hidden="true" />
-          Low (&lt; {Math.round(mediumThreshold * 100)}%)
+          Scored customers
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-xs bg-[#d97706]" aria-hidden="true" />
-          Medium ({Math.round(mediumThreshold * 100)}–{Math.round(highThreshold * 100)}%)
+          <span className="w-3 border-t-2 border-dashed border-[#b45309]" aria-hidden="true" />
+          Medium starts at {formatProbability(mediumThreshold)}
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-xs bg-[#b91c1c]" aria-hidden="true" />
-          High (&ge; {Math.round(highThreshold * 100)}%)
+          <span className="w-3 border-t-2 border-dashed border-[#b91c1c]" aria-hidden="true" />
+          High starts at {formatProbability(highThreshold)}
         </span>
       </div>
     </section>

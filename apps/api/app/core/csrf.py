@@ -12,8 +12,11 @@ from app.core.security import hash_token
 
 
 def _normalize_origin(url: str) -> str | None:
-    parsed = urlsplit(url.strip())
-    if not parsed.scheme or not parsed.netloc:
+    try:
+        parsed = urlsplit(url.strip())
+    except ValueError:
+        return None
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc or parsed.username is not None:
         return None
     return f"{parsed.scheme.lower()}://{parsed.netloc.lower()}"
 
@@ -30,7 +33,7 @@ def verify_origin(request: Request, expected_web_origin: str) -> None:
 
     origin_hdr = request.headers.get("origin")
     if origin_hdr is not None:
-        if _normalize_origin(origin_hdr) != expected:
+        if origin_hdr.strip().lower() != expected:
             raise AppError(
                 status_code=403,
                 code=ErrorCode.CSRF_FAILED,
@@ -68,7 +71,7 @@ def verify_csrf_tokens(
             message="Missing CSRF token",
         )
 
-    if not secrets.compare_digest(header_token, cookie_token):
+    if not secrets.compare_digest(header_token.encode(), cookie_token.encode()):
         raise AppError(
             status_code=403,
             code=ErrorCode.CSRF_FAILED,

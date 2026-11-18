@@ -16,6 +16,7 @@ import argparse
 import json
 import os
 import sys
+import urllib.error
 import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
@@ -86,14 +87,34 @@ def _restore_pointer(pointer_path: Path, previous_content: str | None) -> None:
 
 
 def _verify_live_api_ready(api_url: str, version: str) -> None:
+    """Verify the staged bundle while full readiness still checks the old DB pointer."""
     url = f"{api_url.rstrip('/')}/ready"
-    with urllib.request.urlopen(url, timeout=5) as resp:
+    try:
+        response = urllib.request.urlopen(url, timeout=5)
+    except urllib.error.HTTPError as exc:
+        if exc.code != 503:
+            raise
+        response = exc
+    with response as resp:
         payload = json.loads(resp.read().decode("utf-8"))
-        loaded = payload.get("checks", {}).get("model", {}).get("loaded_version")
-        if resp.status != 200 or loaded != version:
-            raise RuntimeError(
-                f"Live API readiness check failed: status={resp.status}, loaded={loaded!r}"
-            )
+        status = resp.status
+    checks = payload.get("checks", {})
+    model = checks.get("model", {})
+    loaded = model.get("loaded_version")
+    # /ready only includes db_current_version in the model check after hash and pointer
+    # verification pass and the remaining failure is the DB's current-version disagreement.
+    bundle_verified = (status == 200 and model.get("ok") is True) or (
+        status == 503 and "db_current_version" in model
+    )
+    if not (
+        loaded == version
+        and model.get("expected_version") == version
+        and checks.get("database", {}).get("ok") is True
+        and bundle_verified
+    ):
+        raise RuntimeError(
+            f"Live API readiness check failed: status={status}, loaded={loaded!r}"
+        )
 
 
 def promote_model(

@@ -44,7 +44,7 @@ function shouldRetryRequest(failureCount: number, error: unknown): boolean {
 export function useCurrentUser(enabled = true) {
   return useQuery({
     queryKey: queryKeys.me,
-    queryFn: ({ signal }) => fetchCurrentUser({ signal }),
+    queryFn: ({ signal }) => fetchCurrentUser({ signal, skipAuthRedirect: true }),
     enabled,
     retry: shouldRetryRequest,
     staleTime: 60_000,
@@ -89,7 +89,6 @@ export function useCustomers(params: CustomerQueryParams | null) {
     queryFn: ({ signal }) => fetchCustomers(params!, signal),
     enabled: Boolean(params && params.batch_id),
     retry: shouldRetryRequest,
-    placeholderData: (prev) => prev,
     staleTime: 15_000,
   });
 }
@@ -141,7 +140,7 @@ export function useLogoutMutation() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: () => logoutSession(),
-    onSettled: () => {
+    onSuccess: () => {
       client.clear();
     },
   });

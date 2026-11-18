@@ -279,6 +279,8 @@ def test_batch_summary_kpis_equal_independent_sql_and_tier_boundaries(readonly_e
         assert summary["avg_churn_probability"] == pytest.approx(float(row[1]), abs=1e-6)
         assert summary["total_revenue_at_risk"] == pytest.approx(float(row[2]), abs=1e-2)
         assert summary["tier_counts"] == {"high": 1, "medium": 2, "low": 1}
+        assert len(summary["top_high_risk_customers"]) == 1
+        assert summary["top_high_risk_customers"][0]["risk_tier"] == "high"
 
 
 def test_customers_filters_pagination_profile_explanation_and_model_info(readonly_env) -> None:

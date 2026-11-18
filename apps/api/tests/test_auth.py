@@ -205,6 +205,14 @@ def test_csrf_and_origin_enforcement_and_role_guards(auth_env) -> None:
         assert r_bad_origin.status_code == 403
         assert r_bad_origin.json()["error"]["code"] == "CSRF_FAILED"
 
+        for headers in [
+            {"X-CSRF-Token": csrf, "Origin": "http://["},
+            {b"X-CSRF-Token": b"\xff", b"Origin": b"http://localhost:3000"},
+        ]:
+            malformed = client.post("/api/v1/_test-analyst-write", headers=headers)
+            assert malformed.status_code == 403
+            assert malformed.json()["error"]["code"] == "CSRF_FAILED"
+
         # Missing Origin & Referer -> 403 CSRF_FAILED
         r_no_origin = client.post(
             "/api/v1/_test-analyst-write",

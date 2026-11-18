@@ -14,6 +14,13 @@ import { formatCurrency, formatInteger, formatProbability } from "@/lib/format";
 import { EXPOSURE_LABELS } from "@/lib/labels";
 import { EvidenceBadge } from "../ui/Badges";
 
+const compactCurrency = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
 export function ContractExposureChart({
   items,
 }: {
@@ -28,7 +35,7 @@ export function ContractExposureChart({
   }));
 
   return (
-    <section className="rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5">
+    <section className="h-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-[var(--ink-primary)]">
@@ -52,7 +59,7 @@ export function ContractExposureChart({
             <XAxis
               type="number"
               tick={{ fill: "#475569", fontSize: 11 }}
-              tickFormatter={(v) => formatCurrency(Number(v), true)}
+              tickFormatter={(value: number) => compactCurrency.format(value)}
               axisLine={{ stroke: "#cbd5e1" }}
               tickLine={false}
             />

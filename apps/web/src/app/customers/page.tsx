@@ -37,13 +37,15 @@ function CustomersExplorerContent() {
   const searchParams = useSearchParams();
 
   const requestedBatchId = searchParams.get("batch_id");
-  const tierParam = (searchParams.get("tier") ?? "") as CustomerFilterTier | "";
-  const contractParam = searchParams.get("contract") ?? "";
+  const tier = searchParams.get("tier");
+  const tierParam: CustomerFilterTier | "" =
+    tier === "high" || tier === "medium" || tier === "low" ? tier : "";
+  const contractParam = CONTRACT_OPTIONS.find((contract) => contract === searchParams.get("contract")) ?? "";
   const searchParam = searchParams.get("search") ?? "";
-  const sortParam =
-    (searchParams.get("sort") as CustomerSortOption | null) ??
-    "probability_desc";
-  const pageParam = Math.max(1, Number(searchParams.get("page") ?? "1") || 1);
+  const sortParam = SORT_OPTIONS.find(({ value }) => value === searchParams.get("sort"))?.value
+    ?? "probability_desc";
+  const requestedPage = Number(searchParams.get("page") ?? 1);
+  const pageParam = Number.isSafeInteger(requestedPage) && requestedPage >= 1 ? requestedPage : 1;
 
   const [searchDraft, setSearchDraft] = useState(searchParam);
 
@@ -86,7 +88,7 @@ function CustomersExplorerContent() {
     if (resetPage) {
       params.set("page", "1");
     }
-    router.replace(`/customers?${params.toString()}`);
+    router.replace(`/customers?${params.toString()}`, { scroll: false });
   }
 
   function handleSearchSubmit(e: FormEvent<HTMLFormElement>) {
@@ -110,7 +112,7 @@ function CustomersExplorerContent() {
   return (
     <AppShell
       title="Customer Risk Explorer"
-      subtitle="Batch-scoped search, risk tier filters, and predicted probability ranking."
+      subtitle="Search and compare customers within a scored batch."
       actions={<EvidenceBadge kind="predicted" />}
     >
       {batchesQuery.isLoading ? (
@@ -147,8 +149,8 @@ function CustomersExplorerContent() {
             aria-label="Customer filters"
             className="rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4"
           >
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
-              <div>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-6">
+              <div className="min-w-0 xl:col-span-2">
                 <label
                   htmlFor="filter-batch"
                   className="block text-xs font-medium text-[var(--ink-muted)]"
@@ -159,7 +161,7 @@ function CustomersExplorerContent() {
                   id="filter-batch"
                   value={activeBatch.id}
                   onChange={(e) => updateQuery({ batch_id: e.target.value })}
-                  className="mt-1 h-10 w-full rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-sm text-[var(--ink-primary)]"
+                  className="mt-1 h-11 w-full truncate rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-sm text-[var(--ink-primary)]"
                 >
                   {batches.map((b) => (
                     <option key={b.id} value={b.id}>
@@ -182,7 +184,7 @@ function CustomersExplorerContent() {
                   onChange={(e) =>
                     updateQuery({ tier: e.target.value || null })
                   }
-                  className="mt-1 h-10 w-full rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-sm text-[var(--ink-primary)]"
+                  className="mt-1 h-11 w-full rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-sm text-[var(--ink-primary)]"
                 >
                   <option value="">All risk tiers</option>
                   <option value="high">High risk</option>
@@ -204,7 +206,7 @@ function CustomersExplorerContent() {
                   onChange={(e) =>
                     updateQuery({ contract: e.target.value || null })
                   }
-                  className="mt-1 h-10 w-full rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-sm text-[var(--ink-primary)]"
+                  className="mt-1 h-11 w-full rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-sm text-[var(--ink-primary)]"
                 >
                   <option value="">All contracts</option>
                   {CONTRACT_OPTIONS.map((contract) => (
@@ -215,7 +217,7 @@ function CustomersExplorerContent() {
                 </select>
               </div>
 
-              <div>
+              <div className="min-w-0 xl:col-span-2">
                 <label
                   htmlFor="filter-sort"
                   className="block text-xs font-medium text-[var(--ink-muted)]"
@@ -226,7 +228,7 @@ function CustomersExplorerContent() {
                   id="filter-sort"
                   value={sortParam}
                   onChange={(e) => updateQuery({ sort: e.target.value })}
-                  className="mt-1 h-10 w-full rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-sm text-[var(--ink-primary)]"
+                  className="mt-1 h-11 w-full truncate rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-sm text-[var(--ink-primary)]"
                 >
                   {SORT_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -236,7 +238,7 @@ function CustomersExplorerContent() {
                 </select>
               </div>
 
-              <form onSubmit={handleSearchSubmit}>
+              <form onSubmit={handleSearchSubmit} className="min-w-0 md:col-span-2 xl:col-span-3">
                 <label
                   htmlFor="filter-search"
                   className="block text-xs font-medium text-[var(--ink-muted)]"
@@ -246,17 +248,20 @@ function CustomersExplorerContent() {
                 <div className="mt-1 flex gap-1.5">
                   <input
                     id="filter-search"
+                    name="customer-id"
                     type="search"
+                    autoComplete="off"
+                    spellCheck={false}
                     value={searchDraft}
                     onChange={(e) => setSearchDraft(e.target.value)}
-                    placeholder="e.g. 7590-VHVEG"
-                    className="h-10 min-w-0 flex-1 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-sm text-[var(--ink-primary)] placeholder:text-[#64748b]"
+                    placeholder="e.g. 7590-VHVEG…"
+                    className="h-11 min-w-0 flex-1 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-sm text-[var(--ink-primary)] placeholder:text-[#64748b]"
                   />
                   <button
                     type="submit"
-                    className="inline-flex h-10 shrink-0 items-center rounded-[6px] bg-[var(--accent-primary)] px-3 text-sm font-medium text-white hover:bg-[var(--accent-primary-hover)]"
+                    className="workspace-button shrink-0"
                   >
-                    Filter
+                    Search
                   </button>
                 </div>
               </form>
@@ -314,7 +319,7 @@ function CustomersExplorerContent() {
           ) : (
             <section className="overflow-hidden rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)]">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-chrome)] px-4 py-3 text-xs text-[var(--ink-secondary)]">
-                <span className="tabular-nums">
+                <span className="tabular-nums" role="status">
                   Showing {(pageParam - 1) * pageSize + 1}–
                   {Math.min(pageParam * pageSize, totalRows)} of{" "}
                   {formatInteger(totalRows)} matching customers
@@ -324,18 +329,16 @@ function CustomersExplorerContent() {
                 </span>
               </div>
 
-              <div className="overflow-x-auto">
+              <div className="data-table-scroll" role="region" aria-label="Customer results" tabIndex={0}>
                 <table className="w-full min-w-[820px] border-collapse text-left text-sm">
                   <thead>
                     <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs font-semibold text-[var(--ink-muted)]">
-                      <th className="px-4 py-3">Customer ID</th>
+                      <th scope="col" className="px-4 py-3">Customer ID</th>
+                      <th scope="col" className="px-4 py-3 text-right">Churn probability</th>
+                      <th scope="col" className="px-4 py-3">Risk tier</th>
                       <th className="px-4 py-3">Contract</th>
                       <th className="px-4 py-3 text-right">Tenure</th>
                       <th className="px-4 py-3 text-right">Monthly Charges</th>
-                      <th className="px-4 py-3">Risk Tier</th>
-                      <th className="px-4 py-3 text-right">
-                        Churn Prob (Predicted)
-                      </th>
                       <th className="px-4 py-3 text-right">
                         {EXPOSURE_LABELS.revenueAtRiskTitle}
                       </th>
@@ -350,13 +353,19 @@ function CustomersExplorerContent() {
                           key={item.id}
                           className="transition-colors duration-150 hover:bg-[var(--bg-hover)]"
                         >
-                          <td className="px-4 py-3 font-mono text-xs font-semibold">
+                          <td className="px-4 py-3 font-mono text-xs font-semibold whitespace-nowrap">
                             <Link
                               href={`/customers/${item.id}`}
                               className="text-[var(--accent-primary)] hover:underline"
                             >
                               {item.external_id}
                             </Link>
+                          </td>
+                          <td className="px-4 py-3 text-right font-semibold tabular-nums text-[var(--ink-primary)]">
+                            {formatProbability(item.churn_probability)}
+                          </td>
+                          <td className="px-4 py-3">
+                            <RiskTierBadge tier={item.risk_tier} />
                           </td>
                           <td className="px-4 py-3 text-[var(--ink-secondary)]">
                             {item.contract ?? "—"}
@@ -366,12 +375,6 @@ function CustomersExplorerContent() {
                           </td>
                           <td className="px-4 py-3 text-right tabular-nums text-[var(--ink-secondary)]">
                             {formatCurrency(item.monthly_charges)}
-                          </td>
-                          <td className="px-4 py-3">
-                            <RiskTierBadge tier={item.risk_tier} />
-                          </td>
-                          <td className="px-4 py-3 text-right font-semibold tabular-nums text-[var(--ink-primary)]">
-                            {formatProbability(item.churn_probability)}
                           </td>
                           <td className="px-4 py-3 text-right tabular-nums text-[var(--ink-primary)]">
                             {formatCurrency(item.revenue_at_risk)}

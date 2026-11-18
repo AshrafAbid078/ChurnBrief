@@ -159,6 +159,9 @@ export async function getReadiness(
     signal,
   });
   const payload = (await response.json()) as ReadyCheckResponse;
+  if (payload.status !== "ready" && payload.status !== "not_ready") {
+    throw new ApiRequestError(response.status, "READINESS_UNAVAILABLE", "API readiness could not be checked.");
+  }
   return payload;
 }
 
@@ -175,10 +178,16 @@ export async function loginWithPassword(
 }
 
 export async function logoutSession(): Promise<void> {
-  await apiRequest<void>("/api/v1/auth/logout", {
-    method: "POST",
-    skipAuthRedirect: true,
-  });
+  try {
+    await apiRequest<void>("/api/v1/auth/logout", {
+      method: "POST",
+      skipAuthRedirect: true,
+    });
+  } catch (error) {
+    if (!(error instanceof ApiRequestError && error.status === 401)) {
+      throw error;
+    }
+  }
 }
 
 export async function fetchCurrentUser(opts?: {

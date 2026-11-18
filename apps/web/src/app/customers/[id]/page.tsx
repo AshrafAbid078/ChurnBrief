@@ -54,19 +54,19 @@ export default function CustomerDetailPage() {
       title={
         profile ? `Customer ${profile.external_id}` : "Customer Risk Profile"
       }
-      subtitle="Calibrated churn prediction, annualized revenue exposure, SHAP raw log-odds drivers, and cross-batch snapshot appearances."
+      subtitle="Review this customer’s predicted churn risk and the factors behind the score."
       actions={
         profile ? (
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href={`/customers?batch_id=${profile.batch_id}`}
-              className="inline-flex h-9 items-center rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
+              className="workspace-button"
             >
               Back to Customers
             </Link>
             <Link
               href={`/dashboard?batch_id=${profile.batch_id}`}
-              className="inline-flex h-9 items-center rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
+              className="workspace-button"
             >
               Batch Dashboard
             </Link>
@@ -232,7 +232,7 @@ export default function CustomerDetailPage() {
               <div className="border-b border-[var(--border-subtle)] bg-[var(--bg-chrome)] px-4 py-3 text-xs font-semibold text-[var(--ink-secondary)]">
                 Exact SHAP Log-Odds Breakdown ({activeFactors.length} features)
               </div>
-              <div className="overflow-x-auto">
+              <div className="data-table-scroll" role="region" aria-label="SHAP contributions" tabIndex={0}>
                 <table className="w-full min-w-[540px] border-collapse text-left text-xs">
                   <thead>
                     <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--ink-muted)]">

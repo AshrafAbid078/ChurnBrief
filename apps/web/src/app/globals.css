@@ -13,6 +13,7 @@
   --accent-primary: #1e40af;
   --accent-primary-hover: #1e3a8a;
   --accent-soft: #eff6ff;
+  color-scheme: light;
 }
 
 @theme inline {
@@ -27,8 +28,11 @@ body {
   background-color: var(--bg-canvas);
   color: var(--ink-primary);
   font-family: var(--font-sans);
-  overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
+}
+
+html {
+  scroll-padding-top: 4.5rem;
 }
 
 ::selection {
@@ -43,6 +47,108 @@ body {
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.workspace-heading {
+  font-size: 1.5rem;
+  line-height: 1.25;
+  font-weight: 680;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.workspace-brand {
+  color: var(--ink-primary);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.brand-mark {
+  display: inline-grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--accent-primary);
+  color: white;
+  font-size: 0.75rem;
+  font-weight: 750;
+}
+
+.workspace-button {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.workspace-button:hover {
+  background: var(--bg-hover);
+}
+
+.workspace-button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.skip-link {
+  position: fixed;
+  z-index: 30;
+  inset: 0.5rem auto auto 0.5rem;
+  translate: 0 calc(-100% - 1rem);
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+  background: var(--bg-surface);
+  color: var(--accent-primary);
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  translate: 0 0;
+}
+
+.data-table-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.data-table-scroll:focus-visible {
+  outline-offset: -3px;
+}
+
+.metric-strip {
+  display: grid;
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--border-subtle);
+}
+
+@media (min-width: 360px) {
+  .metric-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.metric-strip > * {
+  min-width: 0;
+  padding: 1rem;
+  background: var(--bg-surface);
+}
+
+@media (min-width: 1280px) {
+  .metric-strip {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

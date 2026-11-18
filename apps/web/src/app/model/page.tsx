@@ -66,7 +66,7 @@ export default function ModelInfoPage() {
                 </h2>
                 <p className="mt-1 text-xs text-[var(--ink-muted)]">
                   Trained {formatDateTime(model.trained_at)} · Calibration:{" "}
-                  {metrics.calibration_selection?.selected_method ?? "sigmoid"}
+                  {metrics.calibration_selection?.selected_method ?? "Unavailable"}
                 </p>
               </div>
               <span className="rounded-full border border-[#bfdbfe] bg-[#eff6ff] px-3 py-1 font-mono text-xs font-semibold text-[#1e40af]">
@@ -82,7 +82,7 @@ export default function ModelInfoPage() {
                 </dd>
               </div>
               <div>
-                <dt className="text-[var(--ink-muted)]">Data Split SHA-256</dt>
+                <dt className="text-[var(--ink-muted)]">Source Dataset SHA-256</dt>
                 <dd
                   title={model.data_sha256}
                   className="mt-1 truncate font-mono text-[var(--ink-primary)]"

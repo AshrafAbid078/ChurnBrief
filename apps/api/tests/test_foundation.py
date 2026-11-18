@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import urllib.error
 import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
+from io import BytesIO
 from pathlib import Path
 from urllib.parse import quote_plus, urlsplit, urlunsplit
 
@@ -297,6 +299,38 @@ def test_health_and_ready_failure_cases_and_error_envelope(
         assert r.json()["checks"]["database"]["ok"] is False
 
     engine.dispose()
+
+
+def test_verify_staged_bundle_before_updating_current_model(
+    isolated_pg_schema, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.syspath_prepend(str(API_ROOT.parent.parent / "scripts"))
+    from promote_model import _verify_live_api_ready
+
+    schema_url, _, _ = isolated_pg_schema
+    models_dir, bundle_dir = _force_logistic_fixture_bundle(tmp_path)
+    settings = Settings(
+        database_url=schema_url,
+        model_dir=str(models_dir),
+        expected_model_version="v-lr",
+    )
+    with TestClient(create_app(settings_override=settings)) as client:
+
+        def open_readiness(url, *, timeout):
+            readiness = client.get("/ready")
+            assert readiness.status_code == 503
+            raise urllib.error.HTTPError(
+                url, 503, "Service Unavailable", None, BytesIO(readiness.content)
+            )
+
+        monkeypatch.setattr("promote_model.urllib.request.urlopen", open_readiness)
+        _verify_live_api_ready("http://localhost", "v-lr")
+        with pytest.raises(RuntimeError, match="Live API readiness check failed"):
+            _verify_live_api_ready("http://localhost", "wrong-version")
+
+        (bundle_dir / "metrics.json").write_text('{"tampered":true}\n', encoding="utf-8")
+        with pytest.raises(RuntimeError, match="Live API readiness check failed"):
+            _verify_live_api_ready("http://localhost", "v-lr")
 
 
 def test_seed_scripts_and_secure_password_guard(isolated_pg_schema) -> None:

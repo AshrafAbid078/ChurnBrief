@@ -4,6 +4,7 @@ import {
   CartesianGrid,
   Line,
   LineChart,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -38,8 +39,7 @@ export function CalibrationCurveChart({
 
   const points = curve.prob_pred.map((pred, idx) => ({
     probPred: pred,
-    probTrue: curve.prob_true[idx] ?? pred,
-    ideal: pred,
+    probTrue: curve.prob_true[idx] ?? null,
     count: curve.bin_counts[idx] ?? 0,
   }));
 
@@ -85,13 +85,10 @@ export function CalibrationCurveChart({
               labelFormatter={(label) =>
                 `Mean predicted: ${(Number(label) * 100).toFixed(1)}%`
               }
-              formatter={(value, name, item) => {
-                if (name === "ideal") {
-                  return [`${(Number(value ?? 0) * 100).toFixed(1)}%`, "Perfect diagonal"];
-                }
+              formatter={(value, _, item) => {
                 const payload = item?.payload as { count?: number } | undefined;
                 return [
-                  `${(Number(value ?? 0) * 100).toFixed(1)}% (n=${payload?.count ?? 0})`,
+                  `${(Number(value) * 100).toFixed(1)}% (n=${payload?.count ?? 0})`,
                   "Observed churn rate",
                 ];
               }}
@@ -101,13 +98,10 @@ export function CalibrationCurveChart({
                 fontSize: "12px",
               }}
             />
-            <Line
-              type="linear"
-              dataKey="ideal"
+            <ReferenceLine
+              segment={[{ x: 0, y: 0 }, { x: 1, y: 1 }]}
               stroke="#64748b"
               strokeDasharray="5 5"
-              dot={false}
-              isAnimationActive={false}
             />
             <Line
               type="monotone"

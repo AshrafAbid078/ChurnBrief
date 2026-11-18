@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { ApiRequestError } from "@/lib/api/client";
@@ -7,13 +8,25 @@ import { useCurrentUser, useLoginMutation } from "@/lib/api/queries";
 import { KpiRowSkeleton } from "@/components/ui/States";
 
 function sanitizeNextPath(raw: string | null): string {
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) {
-    return "/dashboard";
+  const origin = "https://churnbrief.invalid";
+  if (raw?.startsWith("/")) {
+    try {
+      const target = new URL(raw, origin);
+      const path = decodeURIComponent(target.pathname);
+      if (
+        target.origin === origin &&
+        path.startsWith("/") &&
+        !path.startsWith("//") &&
+        !path.includes("\\") &&
+        path.replace(/\/+$/, "") !== "/login"
+      ) {
+        return target.pathname + target.search + target.hash;
+      }
+    } catch {
+      // Invalid redirect destinations fall back to the dashboard.
+    }
   }
-  if (raw === "/login") {
-    return "/dashboard";
-  }
-  return raw;
+  return "/dashboard";
 }
 
 function LoginFormContent() {
@@ -66,107 +79,91 @@ function LoginFormContent() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[var(--bg-canvas)] px-4 py-10">
-      <div className="w-full max-w-md rounded-[12px] border border-[var(--border-strong)] bg-[var(--bg-surface)] p-6 sm:p-8">
-        <div className="flex items-center gap-2.5">
-          <span
-            className="flex h-8 w-8 items-center justify-center rounded-[6px] bg-[var(--accent-primary)] text-xs font-bold text-white"
-            aria-hidden="true"
-          >
-            CB
-          </span>
-          <div>
-            <h1 className="text-xl font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">
-              Sign in to ChurnBrief
-            </h1>
-          </div>
+    <main className="grid min-h-dvh place-items-center px-4 py-10 sm:px-8">
+      <div className="w-full max-w-md overflow-hidden rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)]">
+        <div className="border-b border-[var(--border-subtle)] px-6 py-5 sm:px-8">
+          <Link href="/" aria-label="ChurnBrief home" className="brand-mark">CB</Link>
+        </div>
+        <div className="p-6 sm:p-8">
+          <h1 className="workspace-heading">Sign in to ChurnBrief</h1>
+
+          {errorText && (
+            <div
+              role="alert"
+              className="mt-4 rounded-[8px] border border-[#fca5a5] bg-[#fef2f2] px-3.5 py-2.5 text-sm text-[#991b1b]"
+            >
+              {errorText}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
+            <div>
+              <label
+                htmlFor="email"
+                className="block text-sm font-medium text-[var(--ink-primary)]"
+              >
+                Email
+              </label>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                spellCheck={false}
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="mt-1.5 block h-11 w-full rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--ink-primary)]"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="password"
+                className="block text-sm font-medium text-[var(--ink-primary)]"
+              >
+                Password
+              </label>
+              <input
+                id="password"
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="mt-1.5 block h-11 w-full rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--ink-primary)]"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={login.isPending}
+              className="inline-flex h-11 w-full items-center justify-center rounded-[6px] bg-[var(--accent-primary)] px-4 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[var(--accent-primary-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {login.isPending ? "Signing in…" : "Sign in"}
+            </button>
+          </form>
         </div>
 
-        <p className="mt-2 text-sm text-[var(--ink-muted)]">
-          Calibrated customer churn risk scoring, annualized revenue exposure,
-          and model explanations.
-        </p>
-
-        {errorText && (
-          <div
-            role="alert"
-            className="mt-4 rounded-[8px] border border-[#fca5a5] bg-[#fef2f2] px-3.5 py-2.5 text-sm text-[#991b1b]"
-          >
-            {errorText}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4" noValidate>
-          <div>
-            <label
-              htmlFor="email"
-              className="block text-sm font-medium text-[var(--ink-primary)]"
-            >
-              Email
-            </label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="analyst@churnbrief.local"
-              className="mt-1.5 block h-10 w-full rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--ink-primary)] placeholder:text-[#64748b] focus:border-[var(--accent-primary)] focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="password"
-              className="block text-sm font-medium text-[var(--ink-primary)]"
-            >
-              Password
-            </label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="mt-1.5 block h-10 w-full rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--ink-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={login.isPending}
-            className="inline-flex h-10 w-full items-center justify-center rounded-[6px] bg-[var(--accent-primary)] px-4 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[var(--accent-primary-hover)] disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {login.isPending ? "Signing in..." : "Sign in"}
-          </button>
-        </form>
-
-        <div className="mt-6 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-chrome)] p-3.5 text-xs text-[var(--ink-secondary)]">
+        <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-6 py-5 text-xs text-[var(--ink-secondary)] sm:px-8">
           <div className="font-semibold text-[var(--ink-primary)]">
             Local demo accounts
           </div>
-          <p className="mt-1">
-            Seeded from your local <code className="font-mono">.env</code>{" "}
-            configuration (<code className="font-mono">seed_users.py</code>):
-          </p>
-          <div className="mt-2 flex flex-wrap gap-2">
+          <div className="mt-3 flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => setEmail("analyst@churnbrief.local")}
-              className="rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
+              className="workspace-button"
             >
-              Use analyst@churnbrief.local
+              Use analyst email
             </button>
             <button
               type="button"
               onClick={() => setEmail("manager@churnbrief.local")}
-              className="rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
+              className="workspace-button"
             >
-              Use manager@churnbrief.local
+              Use manager email
             </button>
           </div>
         </div>

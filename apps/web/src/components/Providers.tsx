@@ -15,7 +15,7 @@ function UnauthorizedRedirectBridge() {
       queryClient.removeQueries({ queryKey: ["auth", "me"] });
       if (pathname !== "/login") {
         router.replace(
-          `/login?next=${encodeURIComponent(pathname || "/dashboard")}`
+          `/login?next=${encodeURIComponent(pathname + window.location.search)}`
         );
       }
     });

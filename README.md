@@ -2,7 +2,7 @@
 
 AI customer-retention decision platform. It estimates which customers are likely to churn, explains why, and helps plan budget-constrained retention campaigns.
 
-> **Status:** P0 scaffold complete. P1 data foundation is next. Quick-start commands become available as the build prompts in `docs/build-prompt.md` are completed.
+> **Status:** M1 delivers sign-in, the read-only risk dashboard, customer explanations, and model evaluation on the demo batch. CSV uploads and background scoring are scheduled for M2. Campaigns are scheduled for M3.
 
 ## What it is (and is not)
 - **Predicts** churn probability with a calibrated model (Logistic Regression baseline, CatBoost candidate) and explains each score with SHAP.

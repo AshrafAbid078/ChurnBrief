@@ -32,6 +32,45 @@ const analystPassword =
   readRepoEnvValue("DEMO_ANALYST_PASSWORD") ?? "change-me-analyst-password";
 const screenshotDir = process.env.E2E_SCREENSHOT_DIR;
 
+test("public home explains the demo and leads to the protected dashboard", async ({ page }) => {
+  let apiRequests = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname.startsWith("/api/v1/")) {
+      apiRequests++;
+    }
+  });
+
+  await page.goto("/");
+  const heading = page.getByRole("heading", { name: "See which customers might leave." });
+  await expect(heading).toBeVisible();
+  await expect(heading).toHaveCSS("font-weight", "700");
+  await expect(page.getByText("7,043", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
+  await page.getByRole("link", { name: "How it works" }).click();
+  await expect(page).toHaveURL(/\/#how-it-works$/);
+  await expect(page.getByRole("heading", { name: "How it works" })).toBeVisible();
+  expect(apiRequests).toBe(0);
+  await page.evaluate(() => window.scrollTo(0, 0));
+
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    if (screenshotDir && (width === 390 || width === 1440)) {
+      fs.mkdirSync(screenshotDir, { recursive: true });
+      await page.screenshot({
+        path: path.join(screenshotDir, width === 390 ? "home-mobile.png" : "home-desktop.png"),
+        fullPage: true,
+      });
+    }
+  }
+
+  await page.getByRole("link", { name: "Open demo dashboard" }).click();
+  await expect(page.getByRole("heading", { name: "Sign in to ChurnBrief" })).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("next")).toBe("/dashboard");
+  await page.getByRole("link", { name: "ChurnBrief home" }).click();
+  await expect(page.getByRole("heading", { name: "See which customers might leave." })).toBeVisible();
+});
+
 test.describe("M1 End-to-End Flow", () => {
   test("login, dashboard, customer explorer, SHAP profile, model card, responsive layout, and logout", async ({
     page,
@@ -55,12 +94,23 @@ test.describe("M1 End-to-End Flow", () => {
       }
     });
 
-    // 1. Unauthenticated access redirects to /login
-    await page.goto("/dashboard");
+    // 1. A network error keeps the destination, and a 401 redirects to sign-in.
+    await page.route("**/api/v1/auth/me", (route) => route.abort());
+    await page.goto("/dashboard?view=summary");
+    await expect(page.getByRole("heading", { name: "Workspace unavailable" })).toBeVisible();
+    await expect(page).toHaveURL(/\/dashboard\?view=summary/);
+    await page.unroute("**/api/v1/auth/me");
+    await page.getByRole("button", { name: "Retry" }).click();
     await expect(page).toHaveURL(/\/login/);
     await expect(
       page.getByRole("heading", { name: "Sign in to ChurnBrief" })
     ).toBeVisible();
+    expect(new URL(page.url()).searchParams.get("next")).toBe("/dashboard?view=summary");
+
+    if (screenshotDir) {
+      fs.mkdirSync(screenshotDir, { recursive: true });
+      await page.screenshot({ path: path.join(screenshotDir, "login-desktop.png") });
+    }
 
     // 2. Wrong password returns crisp API error envelope message
     await page.getByLabel("Email").fill("analyst@churnbrief.local");
@@ -74,7 +124,7 @@ test.describe("M1 End-to-End Flow", () => {
     isSignedInPhase = true;
     await page.getByLabel("Password").fill(analystPassword);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page).toHaveURL(/\/dashboard/);
+    await expect(page).toHaveURL(/\/dashboard\?view=summary/);
 
     await expect(
       page.getByRole("heading", { name: "Retention Risk Dashboard" })
@@ -107,8 +157,16 @@ test.describe("M1 End-to-End Flow", () => {
     ).toBeVisible();
 
     await page.getByLabel("Risk Tier").selectOption("high");
+    await expect(page).toHaveURL(/tier=high/);
     await page.getByLabel("Contract").selectOption("Month-to-month");
+    await expect(page).toHaveURL(/contract=Month-to-month/);
+    await expect(page).toHaveURL(/tier=high/);
     await expect(page.getByText(/matching customers/i)).toBeVisible();
+    await expect(page.getByRole("row").nth(1).getByText("High", { exact: true })).toBeVisible();
+
+    if (screenshotDir) {
+      await page.screenshot({ path: path.join(screenshotDir, "customers-desktop.png") });
+    }
 
     const firstCustomerLink = page.locator("tbody tr td a").first();
     const customerExternalId = (await firstCustomerLink.innerText()).trim();
@@ -185,8 +243,18 @@ test.describe("M1 End-to-End Flow", () => {
     );
     expect(customersOverflow).toBe(false);
 
+    for (const width of [320, 768]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+
     // 8. Sign out revokes session and redirects to /login
     isSignedInPhase = false;
+    await page.route("**/api/v1/auth/logout", (route) => route.abort());
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page.getByRole("heading", { name: "Could not sign out" })).toBeVisible();
+    await expect(page).toHaveURL(/\/customers/);
+    await page.unroute("**/api/v1/auth/logout");
     await page.getByRole("button", { name: "Sign out" }).click();
     await expect(page).toHaveURL(/\/login/);
     await page.goto("/dashboard");

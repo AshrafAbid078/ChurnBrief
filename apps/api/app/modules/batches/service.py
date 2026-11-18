@@ -204,6 +204,7 @@ def get_batch_summary(
         .where(
             Customer.batch_id == batch.id,
             Prediction.model_version_id == batch.model_version_id,
+            Prediction.churn_probability >= high_t,
         )
         .order_by(Prediction.churn_probability.desc(), Customer.external_id.asc())
         .limit(10)

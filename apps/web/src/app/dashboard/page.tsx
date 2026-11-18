@@ -20,7 +20,7 @@ import {
   formatInteger,
   formatProbability,
 } from "@/lib/format";
-import { EXPOSURE_LABELS } from "@/lib/labels";
+import { EVIDENCE_LABELS, EXPOSURE_LABELS } from "@/lib/labels";
 
 function DashboardContent() {
   const router = useRouter();
@@ -49,7 +49,7 @@ function DashboardContent() {
   return (
     <AppShell
       title="Retention Risk Dashboard"
-      subtitle="Calibrated churn probability predictions and annualized revenue exposure for the active customer snapshot."
+      subtitle="Review churn risk and annualized revenue exposure for the selected batch."
       actions={
         selectedBatch && batches.length > 0 ? (
           <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
@@ -60,7 +60,7 @@ function DashboardContent() {
               id="batch-select"
               value={selectedBatch.id}
               onChange={(e) => handleBatchChange(e.target.value)}
-              className="h-9 w-full min-w-0 max-w-full rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-sm text-[var(--ink-primary)] sm:w-auto sm:max-w-[24rem]"
+              className="h-11 w-full min-w-0 max-w-full truncate rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-sm text-[var(--ink-primary)] sm:w-auto sm:max-w-[20rem]"
             >
               {batches.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -70,7 +70,7 @@ function DashboardContent() {
             </select>
             <Link
               href={`/customers?batch_id=${selectedBatch.id}`}
-              className="inline-flex h-9 items-center rounded-[6px] bg-[var(--accent-primary)] px-3 text-sm font-medium text-white hover:bg-[var(--accent-primary-hover)]"
+              className="inline-flex h-11 items-center rounded-[6px] bg-[var(--accent-primary)] px-3 text-sm font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
             >
               Explore customers
             </Link>
@@ -148,12 +148,12 @@ function DashboardContent() {
           {/* KPI strip */}
           <section
             aria-label="Batch summary metrics"
-            className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+            className="metric-strip"
           >
-            <article className="rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4">
+            <article>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-medium text-[var(--ink-muted)]">
-                  Total Scored Customers
+                  Scored customers
                 </span>
                 <span className="rounded bg-[var(--bg-chrome)] px-2 py-0.5 font-mono text-[11px] text-[var(--ink-secondary)]">
                   {summaryQuery.data.model_version}
@@ -163,31 +163,29 @@ function DashboardContent() {
                 {formatInteger(summaryQuery.data.total_customers)}
               </p>
               <p className="mt-1.5 text-xs text-[var(--ink-muted)]">
-                Batch: {summaryQuery.data.filename}
+                In the selected batch
               </p>
             </article>
 
-            <article className="rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4">
+            <article>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-medium text-[var(--ink-muted)]">
-                  Average Churn Probability
+                  Average churn probability
                 </span>
-                <EvidenceBadge kind="predicted" />
               </div>
               <p className="mt-2 text-[26px] font-semibold leading-tight tracking-[-0.02em] tabular-nums text-[var(--ink-primary)]">
                 {formatProbability(summaryQuery.data.avg_churn_probability)}
               </p>
               <p className="mt-1.5 text-xs text-[var(--ink-muted)]">
-                Mean calibrated likelihood across snapshot
+                {EVIDENCE_LABELS.predicted}
               </p>
             </article>
 
-            <article className="rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4">
+            <article>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-medium text-[var(--ink-muted)]">
-                  High-Risk Customers
+                  High-risk customers
                 </span>
-                <RiskTierBadge tier="high" />
               </div>
               <p className="mt-2 text-[26px] font-semibold leading-tight tracking-[-0.02em] tabular-nums text-[var(--ink-primary)]">
                 {formatInteger(summaryQuery.data.high_risk_count)}
@@ -199,18 +197,17 @@ function DashboardContent() {
               </p>
             </article>
 
-            <article className="rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4">
+            <article>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-medium text-[var(--ink-muted)]">
                   {EXPOSURE_LABELS.revenueAtRiskTitle}
                 </span>
-                <EvidenceBadge kind="predicted" />
               </div>
-              <p className="mt-2 text-[26px] font-semibold leading-tight tracking-[-0.02em] tabular-nums text-[var(--ink-primary)]">
+              <p className="mt-2 text-[1.375rem] font-semibold leading-tight tracking-[-0.02em] tabular-nums text-[var(--ink-primary)] sm:text-[26px]">
                 {formatCurrency(summaryQuery.data.total_revenue_at_risk, true)}
               </p>
               <p className="mt-1.5 text-xs text-[var(--ink-muted)]">
-                {EXPOSURE_LABELS.revenueAtRiskShort}
+                {EVIDENCE_LABELS.predicted}
               </p>
             </article>
           </section>
@@ -223,8 +220,7 @@ function DashboardContent() {
                   Risk Tier Breakdown
                 </h2>
                 <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
-                  Computed on read from calibrated churn probability and
-                  configured thresholds. Select a tier to filter customers.
+                  Select a tier to explore its customers.
                 </p>
               </div>
               <EvidenceBadge kind="predicted" />
@@ -282,7 +278,7 @@ function DashboardContent() {
                       <Link
                         key={entry.tier}
                         href={`/customers?batch_id=${summaryQuery.data.batch_id}&tier=${entry.tier}`}
-                        className="flex items-center justify-between rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-2.5 transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)]"
+                        className="flex items-center justify-between gap-2 rounded-[6px] px-3.5 py-2.5 ring-1 ring-inset ring-[var(--border-subtle)] transition-colors duration-150 hover:bg-[var(--accent-soft)] hover:ring-[var(--border-strong)]"
                       >
                         <div className="space-y-0.5">
                           <RiskTierBadge tier={entry.tier} />
@@ -308,14 +304,14 @@ function DashboardContent() {
 
           {/* Charts split */}
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-            <div className="xl:col-span-7">
+            <div className="min-w-0 xl:col-span-7">
               <ProbabilityHistogramChart
                 bins={summaryQuery.data.histogram}
                 highThreshold={summaryQuery.data.thresholds.high}
                 mediumThreshold={summaryQuery.data.thresholds.medium}
               />
             </div>
-            <div className="xl:col-span-5">
+            <div className="min-w-0 xl:col-span-5">
               <ContractExposureChart
                 items={summaryQuery.data.revenue_at_risk_by_contract}
               />
@@ -330,73 +326,78 @@ function DashboardContent() {
                   Highest Predicted Risk Customers
                 </h2>
                 <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
-                  Top accounts sorted by calibrated churn probability for this
-                  batch.
+                  Up to 10 customers in the high-risk tier.
                 </p>
               </div>
               <div className="flex items-center gap-3">
                 <EvidenceBadge kind="predicted" />
                 <Link
-                  href={`/customers?batch_id=${summaryQuery.data.batch_id}`}
+                  href={`/customers?batch_id=${summaryQuery.data.batch_id}&tier=high`}
                   className="text-xs font-semibold text-[var(--accent-primary)] hover:underline"
                 >
-                  Open full explorer
+                  Explore high-risk customers
                 </Link>
               </div>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[680px] border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-chrome)] text-xs font-semibold text-[var(--ink-muted)]">
-                    <th className="px-4 py-3">Customer ID</th>
-                    <th className="px-4 py-3">Contract</th>
-                    <th className="px-4 py-3 text-right">Tenure</th>
-                    <th className="px-4 py-3 text-right">Monthly Charges</th>
-                    <th className="px-4 py-3">Risk Tier</th>
-                    <th className="px-4 py-3 text-right">Churn Prob (Predicted)</th>
-                    <th className="px-4 py-3 text-right">
-                      {EXPOSURE_LABELS.revenueAtRiskTitle}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border-subtle)]">
-                  {summaryQuery.data.top_high_risk_customers.map((customer) => (
-                    <tr
-                      key={customer.id}
-                      className="transition-colors duration-150 hover:bg-[var(--bg-hover)]"
-                    >
-                      <td className="px-4 py-3 font-mono text-xs font-semibold">
-                        <Link
-                          href={`/customers/${customer.id}`}
-                          className="text-[var(--accent-primary)] hover:underline"
-                        >
-                          {customer.external_id}
-                        </Link>
-                      </td>
-                      <td className="px-4 py-3 text-[var(--ink-secondary)]">
-                        {customer.contract}
-                      </td>
-                      <td className="px-4 py-3 text-right tabular-nums text-[var(--ink-secondary)]">
-                        {formatInteger(customer.tenure)} mo
-                      </td>
-                      <td className="px-4 py-3 text-right tabular-nums text-[var(--ink-secondary)]">
-                        {formatCurrency(customer.monthly_charges)}
-                      </td>
-                      <td className="px-4 py-3">
-                        <RiskTierBadge tier={customer.risk_tier} />
-                      </td>
-                      <td className="px-4 py-3 text-right font-semibold tabular-nums text-[var(--ink-primary)]">
-                        {formatProbability(customer.churn_probability)}
-                      </td>
-                      <td className="px-4 py-3 text-right tabular-nums text-[var(--ink-primary)]">
-                        {formatCurrency(customer.revenue_at_risk)}
-                      </td>
+            {summaryQuery.data.top_high_risk_customers.length === 0 ? (
+              <p className="px-5 py-6 text-sm text-[var(--ink-muted)]">
+                No customers in this batch meet the high-risk threshold.
+              </p>
+            ) : (
+              <div className="data-table-scroll" role="region" aria-label="High-risk customer results" tabIndex={0}>
+                <table className="w-full min-w-[680px] border-collapse text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-chrome)] text-xs font-semibold text-[var(--ink-muted)]">
+                      <th scope="col" className="px-4 py-3">Customer ID</th>
+                      <th scope="col" className="px-4 py-3 text-right">Churn probability</th>
+                      <th scope="col" className="px-4 py-3">Risk tier</th>
+                      <th className="px-4 py-3">Contract</th>
+                      <th className="px-4 py-3 text-right">Tenure</th>
+                      <th className="px-4 py-3 text-right">Monthly Charges</th>
+                      <th className="px-4 py-3 text-right">
+                        {EXPOSURE_LABELS.revenueAtRiskTitle}
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-subtle)]">
+                    {summaryQuery.data.top_high_risk_customers.map((customer) => (
+                      <tr
+                        key={customer.id}
+                        className="transition-colors duration-150 hover:bg-[var(--bg-hover)]"
+                      >
+                        <td className="px-4 py-3 font-mono text-xs font-semibold whitespace-nowrap">
+                          <Link
+                            href={`/customers/${customer.id}`}
+                            className="text-[var(--accent-primary)] hover:underline"
+                          >
+                            {customer.external_id}
+                          </Link>
+                        </td>
+                        <td className="px-4 py-3 text-right font-semibold tabular-nums text-[var(--ink-primary)]">
+                          {formatProbability(customer.churn_probability)}
+                        </td>
+                        <td className="px-4 py-3">
+                          <RiskTierBadge tier={customer.risk_tier} />
+                        </td>
+                        <td className="px-4 py-3 text-[var(--ink-secondary)]">
+                          {customer.contract}
+                        </td>
+                        <td className="px-4 py-3 text-right tabular-nums text-[var(--ink-secondary)]">
+                          {formatInteger(customer.tenure)} mo
+                        </td>
+                        <td className="px-4 py-3 text-right tabular-nums text-[var(--ink-secondary)]">
+                          {formatCurrency(customer.monthly_charges)}
+                        </td>
+                        <td className="px-4 py-3 text-right tabular-nums text-[var(--ink-primary)]">
+                          {formatCurrency(customer.revenue_at_risk)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </section>
         </div>
       )}
