@@ -4,7 +4,7 @@ This file documents how ChurnBrief is implemented and how its features work in c
 
 **Update this file at the end of every build prompt** (Implementation status, Feature map, Agent handoff). If code and this file disagree, fix whichever is wrong and say so in the handoff.
 
-> **Current status:** P8 (M2 CSV upload, template, bounded validation reports, failed-batch retry, and broker dispatch) verified and complete. P9 (Celery worker and reconciliation) is next. Last updated 2026-11-18.
+> **Current status:** P9 (M2 Celery worker with fenced leases, chunked scoring, and reconciliation) verified and complete. P10 (M2 frontend uploads) is next. Last updated 2026-11-18.
 
 ## Read order and source of truth
 
@@ -30,7 +30,7 @@ Mark a row `Done` only when its "Done when" commands in `build-prompt.md` pass.
 | P6 | M1 | Read-only API and demo loader | Done |
 | P7 | M1 | Frontend: login, dashboard, customers, model info | Done |
 | P8 | M2 | Upload and batch creation | Done |
-| P9 | M2 | Celery worker, reconciliation | Not started |
+| P9 | M2 | Celery worker, reconciliation | Done |
 | P10 | M2 | Frontend: uploads | Not started |
 | P11 | M3 | Campaign backend | Not started |
 | P12 | M3 | Campaign frontend | Not started |
@@ -121,6 +121,10 @@ churnbrief/
 - Data scoping: every customer, prediction and campaign query is filtered by an explicit `batch_id` (or the campaign's batch). Never return rows across batches unless the endpoint is the "appearances across uploaded batches" lookup.
 
 ## Feature map
+
+### Available after P9
+
+- **Celery worker & reconciliation (`apps/api/app/workers/`, `scripts/reconcile_batches.py`):** Celery app configured for PostgreSQL + Redis with 60s beat schedule and solo-worker model bundle warm cache (`celery_app.py`), `score_batch` / `execute_score_batch` (`tasks.py`: SQL compare-and-swap claim incrementing `scoring_attempt`, 300s renewable attempt-fenced leases per 1,000-row keyset chunk reusing `scoring.service.score_batch_chunk`, strict pinned model version verification marking `MODEL_VERSION_MISMATCH`, and completion gated by authoritative distinct prediction count), plus periodic/manual reconciliation (`reconciliation.py`, `scripts/reconcile_batches.py`) reclaiming expired leases up to `MAX_SCORING_ATTEMPTS` (marking `LEASE_EXPIRED` once exhausted) and dispatching stale `queued` rows older than 60s. Verified in `apps/api/tests/test_workers_reconciliation.py` and live Windows `--pool=solo` + standalone `beat` runs.
 
 ### Available after P8
 
@@ -288,6 +292,14 @@ Skipped or deferred: ...
 Latest migration: <revision or none>
 Open questions or spec conflicts: ...
 ```
+
+### 2026-11-18, P9
+Built: Celery worker and batch reconciliation pipeline (`apps/api/app/workers/{celery_app,tasks,reconciliation}.py`, `scripts/reconcile_batches.py`), worker/reconciliation integration tests (`apps/api/tests/test_workers_reconciliation.py`), and recorded observed Windows batch-scoring timing in `README.md`.
+Commands run and results: TDD red phase failed 8/8 with `ModuleNotFoundError: No module named 'app.workers.tasks'` / `'app.workers.reconciliation'`. Live Windows end-to-end test (`uvicorn app.main:app` + `celery -A app.workers.celery_app worker --pool=solo` + standalone `celery beat` + Redis 7.4.11 + PostgreSQL 16 on `AMD Ryzen 7 7700 8-Core Processor`, `31.1 GB RAM`, CatBoost `v1` bundle) uploaded the classic 7,043-row CSV via `POST /api/v1/batches`, scored all 7,043 rows in `2.304 s` worker elapsed time (`3.155 s` HTTP submit-to-completed wall time), recovered an unclaimed stale `queued` batch automatically via standalone Celery Beat to `completed`, and ran `scripts/reconcile_batches.py --json` cleanly. After final edits, `python scripts/run.py lint`, `python scripts/run.py ml-test` (57 passed), `python scripts/run.py web-test` (4 passed), and `python scripts/run.py api-test` (34 passed against PostgreSQL 16 + Redis 7) all exited `0`.
+Skills and tools used (and whether each was actually active): `test-driven-development`, `systematic-debugging` (used when debugging a blocked `PIPE` buffer deadlock in the live subprocess harness and PostgreSQL `FOR UPDATE` + `outerjoin` locking), and `verification-before-completion` (manual instructions loaded from `.agent-tooling/sources/`); Context7 not active in this session.
+Skipped or deferred: Frontend upload/progress/error/retry UI (`/batches` P10) and `scripts/run.py up/down` process orchestration (P13).
+Latest migration: `0001_baseline`.
+Open questions or spec conflicts: None new in P9.
 
 ### 2026-11-18, P8
 Built: M2 upload and batch creation (`apps/api/app/core/csv_utils.py`, `apps/api/app/workers/dispatcher.py`, `apps/api/app/modules/batches/{ingest,schemas,router}.py`), added early `max_rows` enforcement in `ml/src/churnbrief_ml/{schema,validation}.py`, refactored `scripts/load_demo_batch.py` to reuse `dataframe_to_customer_dicts`, refreshed OpenAPI client schema (`openapi.json`, `schema.d.ts`), and added tests in `ml/tests/test_validation.py` and `apps/api/tests/test_batches_upload.py`.

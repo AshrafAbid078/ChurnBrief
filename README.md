@@ -64,7 +64,7 @@ uv run --project ml --python 3.12 mlflow server --host 127.0.0.1 --port 5000 --b
 
 Check MLflow with `curl.exe -fsS http://127.0.0.1:5000/health`. It should return `OK`.
 
-For batch scoring, run one Celery worker with `--pool=solo` and one separate beat process. Celery lists Windows as unsupported, so the worker and reconciliation must pass the Windows end-to-end checks in P9. [Celery platform support](https://docs.celeryq.dev/en/stable/faq.html#does-celery-support-windows).
+For batch scoring, run one Celery worker with `--pool=solo` and one separate beat process (`python scripts/reconcile_batches.py` is also available for manual reconciliation). Verified in P9 on Windows (`AMD Ryzen 7 7700 8-Core Processor`, `31.1 GB RAM`, PostgreSQL 16, Redis 7.4.11, CatBoost `v1` bundle): end-to-end 7,043-row classic Telco upload scored cleanly under `--pool=solo` in `2.304 s` worker elapsed time (`3.155 s` HTTP upload-to-completed wall time), and standalone Celery beat recovered and completed an unclaimed stale batch. [Celery platform support](https://docs.celeryq.dev/en/stable/faq.html#does-celery-support-windows).
 
 ## Quick start (after v1 is built)
 1. Download the classic **IBM Telco Customer Churn** CSV from Kaggle (check its license) and place it at `ml/data/raw/WA_Fn-UseC_-Telco-Customer-Churn.csv`. It is git-ignored and never auto-downloaded.
@@ -92,4 +92,4 @@ Predicted (model output), Assumed (editable business inputs), Calculated (predic
 Use only the public benchmark data in any hosted demo. Do not upload real customer data.
 
 ## Known limitations
-Single static snapshot, random split, about 7k rows, no longitudinal data, no observed treatment effects, performance figures are measured on recorded hardware and listed in this README once benchmarked.
+Single static snapshot, random split, about 7k rows, no longitudinal data, no observed treatment effects. P9 verified 7,043-row Windows batch scoring in `2.304 s` worker time (`3.155 s` upload-to-complete) on `AMD Ryzen 7 7700 8-Core Processor` (`31.1 GB RAM`); interactive single-row p50/p95 and full benchmark suite will be added in P13.
