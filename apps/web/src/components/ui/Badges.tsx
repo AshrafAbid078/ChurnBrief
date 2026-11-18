@@ -1,0 +1,48 @@
+import { getRiskTierStyle, type RiskTier } from "@/lib/format";
+import { EVIDENCE_LABELS, ROLE_LABELS } from "@/lib/labels";
+import type { UserRole } from "@/lib/api/types";
+
+export function RiskTierBadge({
+  tier,
+}: {
+  tier: RiskTier | null | undefined;
+}) {
+  const { label, className } = getRiskTierStyle(tier);
+  return (
+    <span
+      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${className}`}
+    >
+      {label}
+    </span>
+  );
+}
+
+export type EvidenceKind =
+  | "predicted"
+  | "assumed"
+  | "calculatedScenario"
+  | "simulated";
+
+export function EvidenceBadge({ kind }: { kind: EvidenceKind }) {
+  const label = EVIDENCE_LABELS[kind];
+  const tone =
+    kind === "predicted"
+      ? "border-[#bfdbfe] bg-[#eff6ff] text-[#1e40af]"
+      : "border-[#cbd5e1] bg-[#f8fafc] text-[#334155]";
+  return (
+    <span
+      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium tracking-tight ${tone}`}
+    >
+      {label}
+    </span>
+  );
+}
+
+export function RoleBadge({ role }: { role: UserRole }) {
+  const label = ROLE_LABELS[role] ?? role;
+  return (
+    <span className="inline-flex items-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-chrome)] px-2.5 py-0.5 text-xs font-medium text-[var(--ink-secondary)]">
+      {label}
+    </span>
+  );
+}

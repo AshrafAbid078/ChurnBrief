@@ -4,7 +4,7 @@ This file documents how ChurnBrief is implemented and how its features work in c
 
 **Update this file at the end of every build prompt** (Implementation status, Feature map, Agent handoff). If code and this file disagree, fix whichever is wrong and say so in the handoff.
 
-> **Current status:** P0 scaffold verified and complete. P1 data foundation is next. Last updated 2026-11-18.
+> **Current status:** P7 (M1 frontend: login, dashboard, customer explorer, SHAP profile, model card) verified and complete; Milestone 1 (M1) is done. P8 (upload and batch creation, M2) is next. Last updated 2026-11-18.
 
 ## Read order and source of truth
 
@@ -22,13 +22,13 @@ Mark a row `Done` only when its "Done when" commands in `build-prompt.md` pass.
 | Prompt | Milestone | Area | Status |
 |---|---|---|---|
 | P0 | M0 | Scaffold, task runner, local services, CI | Done |
-| P1 | M1 | Data foundation (schema, cleaning, validation, features, split) | Not started |
-| P2 | M1 | Training, calibration, evaluation, model bundle | Not started |
-| P3 | M1 | Model runtime (loader, predictor, SHAP) | Not started |
-| P4 | M1 | API foundation, migrations, promote script | Not started |
-| P5 | M1 | Auth, sessions, CSRF, roles | Not started |
-| P6 | M1 | Read-only API and demo loader | Not started |
-| P7 | M1 | Frontend: login, dashboard, customers, model info | Not started |
+| P1 | M1 | Data foundation (schema, cleaning, validation, features, split) | Done |
+| P2 | M1 | Training, calibration, evaluation, model bundle | Done |
+| P3 | M1 | Model runtime (loader, predictor, SHAP) | Done |
+| P4 | M1 | API foundation, migrations, promote script | Done |
+| P5 | M1 | Auth, sessions, CSRF, roles | Done |
+| P6 | M1 | Read-only API and demo loader | Done |
+| P7 | M1 | Frontend: login, dashboard, customers, model info | Done |
 | P8 | M2 | Upload and batch creation | Not started |
 | P9 | M2 | Celery worker, reconciliation | Not started |
 | P10 | M2 | Frontend: uploads | Not started |
@@ -121,6 +121,34 @@ churnbrief/
 - Data scoping: every customer, prediction and campaign query is filtered by an explicit `batch_id` (or the campaign's batch). Never return rows across batches unless the endpoint is the "appearances across uploaded batches" lookup.
 
 ## Feature map
+
+### Available after P7
+
+- **M1 Frontend (`apps/web/`, `docs/DESIGN-UI.md`):** Design specification in `docs/DESIGN-UI.md`; single-source-of-truth honesty/evidence labels (`apps/web/src/lib/labels.ts`) and tabular formatters (`apps/web/src/lib/format.ts`); typed OpenAPI client with cookie auth, double-submit CSRF (`X-CSRF-Token`), and 401 redirect handling (`apps/web/src/lib/api/{types,client,queries}.ts`); offline-safe styling (`apps/web/src/app/{layout.tsx,globals.css}` without external Google font fetching); role-aware `AppShell` navigation + readiness banner (`apps/web/src/components/{AppShell,Providers,ui/*}.tsx`); Recharts visualizations (`ProbabilityHistogramChart`, `ContractExposureChart`, `ShapBarChart`, `CalibrationCurveChart`, `GlobalShapChart` with `isAnimationActive={false}`); M1 pages (`/`, `/login`, `/dashboard`, `/customers`, `/customers/[id]`, `/model`) and M2/M3 navigation placeholders (`/batches`, `/campaigns`); static checks (`apps/web/tests/scaffold.test.mjs`) and live Playwright E2E smoke test (`apps/web/playwright.config.ts`, `apps/web/tests/e2e/m1.spec.ts`).
+
+### Available after P6
+
+- **Read-only product API & demo loader:** `scoring.service` (`score_batch_chunk`, `count_batch_predictions`, `compute_risk_tier`, `get_current_model_info`), `GET /api/v1/batches`, `GET /api/v1/batches/{id}`, `GET /api/v1/batches/{id}/summary` (SQL aggregates, 10-bin histogram, contract exposure, top high-risk customers), `GET /api/v1/customers` (batch-scoped filters, escaped ILIKE search, sorting, pagination max 100), `GET /api/v1/customers/{id}` (includes `appearances_across_batches`), `GET /api/v1/customers/{id}/explanation` (full 22-feature raw log-odds SHAP), `GET /api/v1/models/current`, `scripts/load_demo_batch.py`, and `run.py` tasks (`load-demo`, `bootstrap`).
+
+### Available after P5
+
+- **Auth, sessions, CSRF & roles (`apps/api/app/`):** `core/csrf.py` (Origin/Referer check against `WEB_ORIGIN` + double-submit token + DB session hash verification), `core/deps.py` (`get_current_session`, `get_current_user`, `require_role`, automatic CSRF enforcement on authenticated state-changing methods), and `modules/auth/` (`POST /auth/login` with Redis 5-failure/15-min rate limiter and dummy-hash timing guard, `POST /auth/logout` revoking session + clearing cookies, `GET /auth/me`, audit logging).
+
+### Available after P4
+
+- **API foundation & database (`apps/api/app/`):** `core/` (`config.py`, `db.py`, `errors.py`, `logging.py`, `security.py`, `audit.py`, `models.py`), SQLAlchemy 2.0 ORM models (`auth`, `batches`, `customers`, `campaigns`), baseline Alembic migration `0001_baseline` (`alembic/versions/0001_baseline_schema.py`), `app.main:app` with `/health` and `/ready` (DB, model hash/version parity, separate Redis status), `scripts/promote_model.py`, `scripts/seed_users.py`, `scripts/seed_actions.py`, and `run.py` tasks (`migrate`, `promote`, `seed`, `gen-client` exporting `openapi.json` and `schema.d.ts`).
+
+### Available after P3
+
+- **Model runtime (`apps/api/app/ml_runtime/`):** `loader.py` (`load_model_bundle`, `read_current_pointer` enforcing plain-text `models/CURRENT`, `EXPECTED_MODEL_VERSION` parity, `manifest.json` SHA-256 verification, and `FEATURE_COLUMNS` parity), `predictor.py` (`predict` / `ModelPredictor` using shared `churnbrief_ml` cleaning + features in raw log-odds + calibrator space), and `shap_service.py` (`top_factors(df, k=5)` and `full_explanation(row)` supporting both CatBoost and Logistic Regression in log-odds space).
+
+### Available after P2
+
+- **Training, calibration, and evaluation (`churnbrief_ml`):** `evaluate.py` (ROC-AUC, PR-AUC, Brier, log-loss, ECE, calibration curve, top-decile lift, recall@10%/20%, editable FP/FN cost threshold analysis), `calibrate.py` (`RawScoreCalibrator` in log-odds space and nested inner-CV sigmoid vs. isotonic selection defaulting to sigmoid when inconclusive), `explain.py` (`CatBoostExplainer` and `LogisticExplainer` in raw log-odds space + `compute_global_importance`), `bundle.py` (`manifest.json` SHA-256 verification and `test_evaluated` once-only test guard), `train.py` (`python scripts/run.py train` running Dummy, Logistic Regression, 30-trial CatBoost search, 5×3 repeated stratified CV, MLflow logging, immutable bundle export to `models/versions/<version>/`, and `docs/model-report.md`).
+
+### Available after P1
+
+- **Data foundation (`churnbrief_ml`):** Strict Telco CSV schema contract and string parser (`schema.py`), strict validator with 100-error cap (`validation.py`), deterministic cleaning (`cleaning.py`), shared 22-feature pipeline (`features.py`), reproducible stratified 80/20 split with SHA-256 hash (`split.py`), and development-split-only EDA (`ml/notebooks/01_eda.ipynb`).
 
 ### Available after P0
 
@@ -252,6 +280,55 @@ Skipped or deferred: ...
 Latest migration: <revision or none>
 Open questions or spec conflicts: ...
 ```
+
+### 2026-11-18, P7
+Built: M1 frontend design spec (`docs/DESIGN-UI.md`) and Next.js App Router UI (`apps/web/src/`): single-source honesty/exposure labels (`lib/labels.ts`), tabular formatters (`lib/format.ts`), cookie/CSRF typed API client and TanStack Query hooks (`lib/api/{types,client,queries}.ts`), offline-safe `layout.tsx` & `globals.css` (removed `next/font/google`), `Providers`, role-aware `AppShell` with readiness banner & mobile menu, `ui/{Badges,States,Icons}`, Recharts charts (`ProbabilityHistogramChart`, `ContractExposureChart`, `ShapBarChart`, `CalibrationCurveChart`, `GlobalShapChart`), M1 routes (`page.tsx`, `login`, `dashboard`, `customers`, `customers/[id]`, `model`), M2/M3 placeholder views (`batches`, `campaigns`), static honesty tests (`tests/scaffold.test.mjs`), and Playwright E2E suite (`playwright.config.ts`, `tests/e2e/m1.spec.ts`).
+Commands run and results: Added Frontend tooling commits to `.agent-tooling/setup-report.md` and installed `recharts`, `@tanstack/react-query`, `openapi-typescript` (also needed for P4 `gen-client`), and `@playwright/test` (+ Chromium). Verified `pnpm --dir apps/web lint`, `pnpm --dir apps/web typecheck`, `pnpm --dir apps/web test` (4/4 passing), `pnpm --dir apps/web build` (Turbopack offline production build across all 11 routes, clearing `.next` outside sandbox on Windows so Turbopack's loader IPC connects), live Playwright E2E `pnpm --dir apps/web test:e2e` against FastAPI (`127.0.0.1:8000`) + `next start` (`localhost:3000`) (verified unauth redirect -> bad login error -> dashboard 7,043/26.6%/1,506/\$1,679,808 KPIs -> `/customers` filters -> `/customers/[id]` 22-feature raw log-odds SHAP + appearances -> `/model` 0.8464 ROC-AUC + calibration + snapshot limitations -> mobile `390x844` zero horizontal overflow -> logout revocation -> zero authenticated console/page/5xx errors; inspected desktop & mobile screenshots), and final `python scripts/run.py lint` and `python scripts/run.py test` after all edits.
+Skills and tools used (and whether each was actually active): `web-design-guidelines`, `react-best-practices` (`vercel-labs/agent-skills`), and `impeccable` (manual instructions loaded from `.agent-tooling/sources/`); `playwright-mcp` inactive (MCP not configured, verified with local `@playwright/test` instead).
+Skipped or deferred: CSV upload controls (`/batches` M2) and campaign builder/approval actions (`/campaigns` M3) are intentionally deferred to P10 and P12 per build plan.
+Latest migration: `0001_baseline`.
+Open questions or spec conflicts: Note that on Windows inside this restricted sandbox, `next build` (Turbopack CSS loader IPC) requires running outside the sandbox after clearing any incomplete `.next`; `next dev`, `lint`, `typecheck`, and `test` run normally inside the sandbox.
+
+### 2026-11-18, P5 & P6
+Built: P5 auth/CSRF/roles (`apps/api/app/core/{csrf,deps}.py`, `apps/api/app/modules/auth/{schemas,service,router}.py`, `UserRole` enum fix in `auth/models.py`) and P6 read-only API + demo loader (`apps/api/app/modules/{scoring,batches,customers,explain}/{schemas,service,router}.py`, registered all 5 routers in `modules/__init__.py`, `scripts/load_demo_batch.py`, `settings` support in `scripts/promote_model.py`, `load-demo` and `bootstrap` in `scripts/run.py`, refreshed `openapi.json` and `schema.d.ts` via `gen-client`). Added tests in `apps/api/tests/test_auth.py` and `apps/api/tests/test_readonly_api.py`.
+Commands run and results: TDD red phase failed collection with `ModuleNotFoundError: No module named 'app.core.deps'`. `python scripts/run.py bootstrap` + `python scripts/run.py load-demo` loaded and scored all 7,043 classic Telco rows (`status=completed`, `rows=7043`). Live Uvicorn + `curl.exe` verified `POST /auth/login` -> `204` (`churnbrief_session` HttpOnly + `churnbrief_csrf`), `GET /auth/me` -> `200`, `GET /batches` -> `total=1`, `GET /batches/{id}` -> `row_count=7043`, `GET /batches/{id}/summary` -> `total_customers=7043 avg_prob=0.2658 high=1506 med=1532 low=4005 rar=1679807.67`, `GET /customers` -> `total=7043`, `GET /customers/{id}` -> profile + appearances, `GET /customers/{id}/explanation` -> 22 CatBoost factors, `GET /models/current` -> `v1` + 22 global SHAP entries, `POST /auth/logout` (with `X-CSRF-Token` + `Origin`) -> `204`, and `GET /auth/me` post-logout -> `401`. `python scripts/run.py gen-client`, `python scripts/run.py lint`, and `python scripts/run.py test` (56 ML, 17 API against PostgreSQL 16 + Redis 7, 1 Web) all exited `0`.
+Differential review notes (P5): Reviewed `auth/*`, `core/{csrf,deps,security}.py`, and read-only query services. Verified: (1) opaque 256-bit tokens hashed with SHA-256 before DB persistence, never logged or returned in JSON; (2) `churnbrief_session` is `HttpOnly` and `SameSite=lax`; (3) CSRF double-submit + DB `csrf_hash` (`secrets.compare_digest`) + `Origin`/`Referer` check enforced inside `get_current_session` for all authenticated `POST`/`PUT`/`PATCH`/`DELETE` routes rather than per-route opt-in; (4) Redis login rate limiter hashes `(email, request.client.host)` and pairs with dummy Argon2 verification on unknown emails; (5) all `customers`/`batches` queries are parameterized (`ILIKE` wildcards escaped) and scoped by explicit `batch_id`.
+Skills and tools used (and whether each was actually active): `test-driven-development`, `verification-before-completion`, and `differential-review` (manual instructions loaded from `.agent-tooling/sources/`); Context7 not active in this session.
+Skipped or deferred: None for P5 or P6.
+Latest migration: `0001_baseline`.
+Open questions or spec conflicts: None new in P5/P6.
+
+### 2026-11-18, P4
+Built: P4 API core infrastructure (`apps/api/app/core/{config,db,errors,logging,security,audit,models}.py`), SQLAlchemy 2.0 ORM models (`auth/models.py`, `batches/models.py`, `customers/models.py`, `campaigns/models.py`), Alembic configuration and baseline migration `0001_baseline_schema.py` covering all 11 canonical tables and CHECK/UNIQUE/partial-index constraints, `/health` and `/ready` + module-level `app = create_app()` in `apps/api/app/main.py`, `scripts/promote_model.py`, `scripts/seed_users.py`, `scripts/seed_actions.py`, `openapi-typescript` devDependency in `apps/web/package.json`, and `migrate`, `promote`, `seed`, `gen-client` in `scripts/run.py`. Added integration tests in `apps/api/tests/test_foundation.py`.
+Commands run and results: `python scripts/run.py gen-client` exported `apps/web/src/lib/api/openapi.json` and generated `schema.d.ts` via `openapi-typescript 7.13.0`. `python scripts/run.py migrate` applied `0001_baseline` cleanly to PostgreSQL 16. `python scripts/run.py promote` validated `models/versions/v1/`, ran fixture inference, updated `models/CURRENT` to `v1`, and inserted `model_versions` (`is_current=True`). `python scripts/run.py seed` seeded 2 demo users and 4 assumed placeholder actions. Uvicorn (`app.main:app`) returned `/health` HTTP 200 and `/ready` HTTP 200 (`database.ok=true`, `model.ok=true`, `model_family=catboost`, `redis.ok=false` reported separately). `python scripts/run.py lint` exited `0`; `python scripts/run.py api-test` (against PostgreSQL 16) passed 10 tests (including `alembic upgrade head` -> `downgrade base` -> `upgrade head` on empty isolated schema, constraint rejections, `/ready` failure modes, and seed password guard); `python scripts/run.py test` exited `0` (56 ML, 10 API, 1 Web).
+Skills and tools used (and whether each was actually active): `writing-plans` (manual instructions loaded); Context7 not active in this session (inspected installed `sqlalchemy 2.1.9`, `alembic 1.20.1`, `pydantic-settings 2.16.3`, `fastapi 0.163.2` directly).
+Skipped or deferred: None for P4. (Added `openapi-typescript` to `apps/web` as specified in `AGENTS.md` stack lock for `gen-client`.)
+Latest migration: `0001_baseline`.
+Open questions or spec conflicts: None new in P4.
+
+### 2026-11-18, P3
+Built: P3 model runtime in `apps/api/app/ml_runtime/` (`__init__.py`, `loader.py`, `predictor.py`, `shap_service.py`) and comprehensive tests in `apps/api/tests/test_ml_runtime.py`. Only `ml_runtime` imports CatBoost/joblib in `apps/api/`.
+Commands run and results: TDD red phase failed collection with `ModuleNotFoundError: No module named 'app.ml_runtime.loader'`. After implementation and final edits, `python scripts/run.py lint` exited `0`; `python scripts/run.py api-test` passed 6 tests (tampered artifact rejection, missing/empty/mismatched `CURRENT` pointer rejection, runtime vs training prediction parity, `[0, 1]` probability bounds, `Decimal` input parity, and raw-score additivity `base_value + sum(shap) == raw_score` for both CatBoost and Logistic Regression); `python scripts/run.py test` exited `0` (56 ML, 6 API, 1 Web).
+Skills and tools used (and whether each was actually active): `test-driven-development` (manual instructions loaded from `.agent-tooling/sources/superpowers/skills/`); Context7 not active in this session (inspected installed `catboost 1.2.10` `ShapValues` and `RawFormulaVal` behavior directly).
+Skipped or deferred: None for P3.
+Latest migration: none.
+Open questions or spec conflicts: None new in P3.
+
+### 2026-11-18, P2
+Built: P2 training, evaluation, calibration, explanation, and bundle modules in `ml/src/churnbrief_ml/` (`evaluate.py`, `calibrate.py`, `explain.py`, `bundle.py`, `train.py`) and wired `train` in `scripts/run.py` (with `.env` loading). Added unit and end-to-end training tests in `ml/tests/test_evaluate.py`, `ml/tests/test_calibrate_explain.py`, and `ml/tests/test_bundle_train.py`. Generated immutable bundle `models/versions/v1/` (CatBoost selected over Logistic Regression on 5×3 repeated CV PR-AUC `0.6719` vs `0.6612`, `sigmoid` calibration selected via inner CV, `test_evaluated` guard written) and `docs/model-report.md`.
+Commands run and results: TDD red phase failed collection with `ModuleNotFoundError` for `churnbrief_ml.{bundle,calibrate,evaluate}` as expected. `python scripts/run.py train` (with local MLflow server at `127.0.0.1:5000`) exited `0`, logged 4 `FINISHED` MLflow runs (`v1-dummy-cv`, `v1-logistic_regression-cv`, `v1-catboost-cv`, `v1-final-catboost`), and wrote `models/versions/v1/` (`roc_auc=0.84641`, `pr_auc=0.66460`, `brier_score=0.13489`, `log_loss=0.41398`, `ece=0.01685`, `top_decile_lift=2.859`, `recall_at_top_10_pct=0.2861`, `recall_at_top_20_pct=0.5134` on untouched 1,409-row test split). Verified `verify_bundle_manifest` passed; verified second `python scripts/run.py train` refused with `TestAlreadyEvaluatedError` (exit `1`). `python scripts/run.py lint` exited `0`; `python scripts/run.py test` passed (56 ML, 1 API, 1 Web).
+Skills and tools used (and whether each was actually active): `test-driven-development` and `verification-before-completion` (manual instructions loaded from `.agent-tooling/sources/superpowers/skills/`); Context7 not active in this session (inspected installed `catboost 1.2.10` and `scikit-learn 1.9.1` signatures directly).
+Skipped or deferred: None for P2. (Temporary MLflow server stopped after verifying logged runs.)
+Latest migration: none.
+Open questions or spec conflicts: None new in P2.
+
+### 2026-11-18, P1
+Built: P1 data foundation in `ml/src/churnbrief_ml/`: `schema.py` (20 required + 1 optional `Churn` contract, `COLUMN_TO_DB`, `ALLOWED_VALUES`, `parse_csv_bytes`/`read_csv_strings` preserving all fields as strings with UTF-8 BOM handling), `validation.py` (`validate_dataframe`, `validate_csv_bytes`, `validate_csv_file` rejecting missing/unknown/duplicate columns, empty/zero-row CSVs, duplicate/invalid `customerID`, implicit numeric notation like `007`/`1e3`, out-of-range numbers, disallowed categories, and blank `TotalCharges` when `tenure > 0`, capped at 100 reported errors), `cleaning.py` (`clean_dataframe` trimming whitespace, setting blank `TotalCharges` with `tenure=0` to `0.0`, mapping `Churn` Yes/No to 1/0), `features.py` (3 engineered features `n_addon_services`, `is_autopay`, `charges_per_tenure_month` and 22-feature ordered allow-list excluding `customerID` and `Churn`), `split.py` (stratified 80/20 split seed 42, JSON save/load with SHA-256 `split_hash`), and `ml/notebooks/01_eda.ipynb` (EDA on development split only). Added unit tests in `ml/tests/test_validation.py`, `ml/tests/test_cleaning_features.py`, and `ml/tests/test_split.py`.
+Commands run and results: TDD red phase failed collection with `ModuleNotFoundError` for `churnbrief_ml.{cleaning,split,schema}` as expected. After implementation, `python scripts/run.py lint` exited 0; `python scripts/run.py ml-test` passed 46 tests (including classic CSV 7,043-row validation and 11 blank `TotalCharges` rows); `python scripts/run.py test` exited 0 (46 ML, 1 API, 1 Web); `python -m churnbrief_ml.split` run twice produced identical `split_hash=902c3aa0af603e7619a204c57beada3622ee05c79bb36c62bc5c33c72c76567f` (5,634 train / 1,409 test); executed all code cells of `ml/notebooks/01_eda.ipynb` against the 5,634-row dev split (26.5353% churn rate, 8 blank `TotalCharges` in dev split, 0 nulls after cleaning).
+Skills and tools used (and whether each was actually active): `test-driven-development` (manual instructions loaded from `.agent-tooling/sources/superpowers/skills/test-driven-development/SKILL.md`); `systematic-debugging` not needed.
+Skipped or deferred: None for P1. (`ml/data/processed/` added to `.gitignore` so generated split JSON is not committed).
+Latest migration: none.
+Open questions or spec conflicts: None new in P1.
 
 ### 2026-11-18, P0 verification
 

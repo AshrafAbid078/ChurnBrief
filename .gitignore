@@ -38,8 +38,9 @@ test-results/
 *.tsbuildinfo
 next-env.d.ts
 
-# Celery and local runner state
+# Celery, Redis, and local runner state
 celerybeat-schedule*
+dump.rdb
 .pids/
 
 # OS / editor artifacts
