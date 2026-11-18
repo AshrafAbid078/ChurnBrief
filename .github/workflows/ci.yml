@@ -48,7 +48,7 @@ jobs:
       - name: Run lint
         run: python scripts/run.py lint
 
-      - name: Start PostgreSQL 16 and Redis 7
+      - name: Run tests with PostgreSQL 16 and Redis 7
         run: |
           $services = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP\churnbrief-services"
           $postgresArchive = Join-Path $services.FullName 'postgres.zip'
@@ -71,28 +71,39 @@ jobs:
           & $postgres.FullName -D $pgData -U churnbrief -A scram-sha-256 -E UTF8 --pwfile=$passwordFile
           if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL initdb failed' }
           Remove-Item -LiteralPath $passwordFile
-          $pgArgs = '-D "{0}" -l "{1}" -o "-h 127.0.0.1 -p 5432" -w start' -f $pgData, (Join-Path $services.FullName 'postgres.log')
-          $pgStart = Start-Process -FilePath "$pgBin\pg_ctl.exe" -ArgumentList $pgArgs -WindowStyle Hidden -PassThru -RedirectStandardOutput "$($services.FullName)\pg-start.log" -RedirectStandardError "$($services.FullName)\pg-start.error.log"
-          if (!$pgStart.WaitForExit(60000)) { throw 'PostgreSQL startup timed out' }
-          & "$pgBin\pg_isready.exe" -h 127.0.0.1 -p 5432 -U churnbrief
-          if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL failed its readiness check' }
-          $env:PGPASSWORD = $testPassword
-          & "$pgBin\createdb.exe" -h 127.0.0.1 -p 5432 -U churnbrief churnbrief
-          if ($LASTEXITCODE -ne 0) { throw 'Creating the CI database failed' }
-          Start-Process -FilePath $redis.FullName -WorkingDirectory $redis.DirectoryName -WindowStyle Hidden -ArgumentList @('--bind', '127.0.0.1', '--protected-mode', 'yes', '--port', '6379') -RedirectStandardOutput "$($services.FullName)\redis.log" -RedirectStandardError "$($services.FullName)\redis.error.log"
-          $redisCli = Join-Path $redis.DirectoryName 'redis-cli.exe'
-          $redisReady = $false
-          for ($attempt = 0; $attempt -lt 15; $attempt++) {
-            $listener = Get-NetTCPConnection -State Listen -LocalPort 6379 -ErrorAction SilentlyContinue
-            if ($listener -and ((& $redisCli -h 127.0.0.1 ping 2>$null) -eq 'PONG')) { $redisReady = $true; break }
-            Start-Sleep -Seconds 1
-          }
-          if (!$redisReady) { throw 'Redis failed to start' }
-          "DATABASE_URL=postgresql+psycopg://churnbrief:$testPassword@127.0.0.1:5432/churnbrief" >> $env:GITHUB_ENV
-          'REDIS_URL=redis://127.0.0.1:6379/0' >> $env:GITHUB_ENV
+          $redisProcess = $null
+          try {
+            $pgArgs = '-D "{0}" -l "{1}" -o "-h 127.0.0.1 -p 5432" -w start' -f $pgData, (Join-Path $services.FullName 'postgres.log')
+            $pgStart = Start-Process -FilePath "$pgBin\pg_ctl.exe" -ArgumentList $pgArgs -WindowStyle Hidden -PassThru -RedirectStandardOutput "$($services.FullName)\pg-start.log" -RedirectStandardError "$($services.FullName)\pg-start.error.log"
+            if (!$pgStart.WaitForExit(60000)) { throw 'PostgreSQL startup timed out' }
+            & "$pgBin\pg_isready.exe" -h 127.0.0.1 -p 5432 -U churnbrief
+            if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL failed its readiness check' }
+            $env:PGPASSWORD = $testPassword
+            & "$pgBin\createdb.exe" -h 127.0.0.1 -p 5432 -U churnbrief churnbrief
+            if ($LASTEXITCODE -ne 0) { throw 'Creating the CI database failed' }
 
-      - name: Run tests
-        run: python scripts/run.py test
+            # Keep Redis and its clients in the same runner step.
+            $redisProcess = Start-Process -FilePath $redis.FullName -WorkingDirectory $services.FullName -WindowStyle Hidden -PassThru -ArgumentList @('--bind', '127.0.0.1', '--protected-mode', 'yes', '--port', '6379') -RedirectStandardOutput "$($services.FullName)\redis.log" -RedirectStandardError "$($services.FullName)\redis.error.log"
+            $redisCli = Join-Path $redis.DirectoryName 'redis-cli.exe'
+            $redisReady = $false
+            for ($attempt = 0; $attempt -lt 15; $attempt++) {
+              if ($redisProcess.HasExited) { break }
+              $listener = Get-NetTCPConnection -State Listen -LocalPort 6379 -ErrorAction SilentlyContinue
+              if ($listener -and ((& $redisCli -h 127.0.0.1 -p 6379 ping 2>$null) -eq 'PONG')) { $redisReady = $true; break }
+              Start-Sleep -Seconds 1
+            }
+            if (!$redisReady) { throw 'Redis failed its readiness check' }
+
+            $env:DATABASE_URL = "postgresql+psycopg://churnbrief:$testPassword@127.0.0.1:5432/churnbrief"
+            $env:REDIS_URL = 'redis://127.0.0.1:6379/0'
+            python scripts/run.py test
+            if ($LASTEXITCODE -ne 0) { throw "Tests failed with exit code $LASTEXITCODE" }
+          } finally {
+            if ($redisProcess -and !$redisProcess.HasExited) { Stop-Process -InputObject $redisProcess }
+            if (Test-Path -LiteralPath (Join-Path $pgData 'postmaster.pid')) {
+              & "$pgBin\pg_ctl.exe" -D $pgData -m fast -w stop
+            }
+          }
 
       - name: Build web app
         run: pnpm --dir apps/web build

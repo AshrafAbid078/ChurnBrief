@@ -285,6 +285,15 @@ Latest migration: <revision or none>
 Open questions or spec conflicts: ...
 ```
 
+### 2026-11-18, Windows CI follow-up
+
+Built: Kept PostgreSQL and Redis startup, readiness, and the test suite in a single Windows Actions step. The step sets connection URLs for its test subprocesses and shuts down the temporary services afterward.
+Commands run and results: The original hosted test log showed Redis connection refusal after the setup step. Ran the revised PowerShell step locally with isolated PostgreSQL 16.16 and Redis 7.4.11 instances. All 56 ML, 18 API, and 4 web tests passed and PostgreSQL shut down cleanly.
+Skills and tools used: PowerShell, Git, and the installed native service binaries.
+Skipped or deferred: The local verification reused installed binaries. The hosted run exercises the archive downloads.
+Latest migration: `0001_baseline`.
+Open questions or spec conflicts: None.
+
 ### 2026-11-18, Public homepage
 
 Built: Added a public homepage at `/` with a labeled demo risk breakdown, a feature overview, and entry points to sign-in and the protected dashboard. Added a homepage link to the sign-in page.
