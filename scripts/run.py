@@ -16,15 +16,8 @@ API_DIR = ROOT / "apps" / "api"
 WEB_DIR = ROOT / "apps" / "web"
 
 UNIMPLEMENTED_TASKS = (
-    "bootstrap",
     "up",
     "down",
-    "migrate",
-    "seed",
-    "train",
-    "promote",
-    "load-demo",
-    "gen-client",
 )
 
 
@@ -81,9 +74,26 @@ def _find_pnpm() -> str:
     )
 
 
+def _load_dotenv(env: dict[str, str]) -> None:
+    """Populate missing env vars from .env when present."""
+    dotenv_path = ROOT / ".env"
+    if not dotenv_path.is_file():
+        return
+    for raw_line in dotenv_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key and key not in env:
+            env[key] = value
+
+
 def _build_env() -> dict[str, str]:
-    """Return environment variables with a writable UV_CACHE_DIR fallback."""
+    """Return environment variables with .env defaults and a writable UV_CACHE_DIR fallback."""
     env = os.environ.copy()
+    _load_dotenv(env)
     if "UV_CACHE_DIR" not in env:
         local_app_data = env.get("LOCALAPPDATA")
         default_cache = Path(local_app_data) / "uv" / "cache" if local_app_data else None
@@ -170,6 +180,139 @@ def task_test() -> int:
     return 0
 
 
+def task_train(extra_args: list[str] | None = None) -> int:
+    """Run the ML training, calibration, evaluation, and bundle export pipeline."""
+    uv = _find_uv()
+    cmd = [uv, "run", "--no-sync", "python", "-m", "churnbrief_ml.train"]
+    if extra_args:
+        cmd.extend(extra_args)
+    return _run(cmd, cwd=ML_DIR)
+
+
+def task_migrate(extra_args: list[str] | None = None) -> int:
+    """Apply Alembic database migrations (defaults to upgrade head)."""
+    uv = _find_uv()
+    alembic_args = extra_args if extra_args else ["upgrade", "head"]
+    return _run([uv, "run", "--no-sync", "alembic", *alembic_args], cwd=API_DIR)
+
+
+def task_promote(extra_args: list[str] | None = None) -> int:
+    """Validate and promote a trained model bundle."""
+    uv = _find_uv()
+    cmd = [
+        uv,
+        "run",
+        "--no-sync",
+        "--project",
+        str(API_DIR),
+        "python",
+        str(ROOT / "scripts" / "promote_model.py"),
+    ]
+    if extra_args:
+        cmd.extend(extra_args)
+    return _run(cmd, cwd=ROOT)
+
+
+def task_seed() -> int:
+    """Seed demo users and placeholder action catalog rows."""
+    uv = _find_uv()
+    for script_name in ("seed_users.py", "seed_actions.py"):
+        rc = _run(
+            [
+                uv,
+                "run",
+                "--no-sync",
+                "--project",
+                str(API_DIR),
+                "python",
+                str(ROOT / "scripts" / script_name),
+            ],
+            cwd=ROOT,
+        )
+        if rc != 0:
+            return rc
+    return 0
+
+
+def task_load_demo(extra_args: list[str] | None = None) -> int:
+    """Validate, load, and score the classic Telco demo batch."""
+    uv = _find_uv()
+    cmd = [
+        uv,
+        "run",
+        "--no-sync",
+        "--project",
+        str(API_DIR),
+        "python",
+        str(ROOT / "scripts" / "load_demo_batch.py"),
+    ]
+    if extra_args:
+        cmd.extend(extra_args)
+    return _run(cmd, cwd=ROOT)
+
+
+def task_bootstrap() -> int:
+    """Verify dataset, train if unbuilt, migrate DB, promote model, and seed demo records."""
+    csv_path = ML_DIR / "data" / "raw" / "WA_Fn-UseC_-Telco-Customer-Churn.csv"
+    if not csv_path.is_file():
+        print(
+            f"Missing classic IBM Telco CSV at {csv_path}. "
+            "Download it manually (see README.md) and retry bootstrap.",
+            file=sys.stderr,
+        )
+        return 1
+
+    env = _build_env()
+    expected_version = env.get("EXPECTED_MODEL_VERSION", "v1")
+    model_dir_cfg = Path(env.get("MODEL_DIR", "models"))
+    models_dir = model_dir_cfg if model_dir_cfg.is_absolute() else (ROOT / model_dir_cfg)
+    manifest_path = models_dir / "versions" / expected_version / "manifest.json"
+
+    if not manifest_path.is_file():
+        rc = task_train()
+        if rc != 0:
+            return rc
+    else:
+        print(f"Found existing model bundle at {manifest_path}; skipping retrain.", flush=True)
+
+    for step in (task_migrate, task_promote, task_seed):
+        rc = step()
+        if rc != 0:
+            return rc
+    return 0
+
+
+def task_gen_client() -> int:
+    """Export FastAPI OpenAPI schema and generate TypeScript types for apps/web."""
+    uv = _find_uv()
+    pnpm = _find_pnpm()
+    env = _build_env()
+    openapi_out = WEB_DIR / "src" / "lib" / "api" / "openapi.json"
+    types_out = WEB_DIR / "src" / "lib" / "api" / "schema.d.ts"
+    openapi_out.parent.mkdir(parents=True, exist_ok=True)
+
+    export_code = (
+        "import json; from pathlib import Path; from app.main import create_app; "
+        f"Path({str(openapi_out)!r}).write_text("
+        "json.dumps(create_app().openapi(), indent=2) + '\\n', encoding='utf-8')"
+    )
+    rc = _run([uv, "run", "--no-sync", "python", "-c", export_code], cwd=API_DIR, env=env)
+    if rc != 0:
+        return rc
+    return _run(
+        [
+            pnpm,
+            "exec",
+            "openapi-typescript",
+            str(openapi_out.relative_to(WEB_DIR)),
+            "-o",
+            str(types_out.relative_to(WEB_DIR)),
+        ],
+        cwd=WEB_DIR,
+        env=env,
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     """Parse CLI arguments and dispatch the requested task."""
     all_tasks = [
@@ -178,10 +321,18 @@ def main(argv: list[str] | None = None) -> int:
         "ml-test",
         "api-test",
         "web-test",
+        "train",
+        "migrate",
+        "promote",
+        "seed",
+        "load-demo",
+        "bootstrap",
+        "gen-client",
         *UNIMPLEMENTED_TASKS,
     ]
     parser = argparse.ArgumentParser(description="ChurnBrief task runner")
     parser.add_argument("task", choices=all_tasks, help="Task to execute")
+    parser.add_argument("extra", nargs=argparse.REMAINDER, help="Optional task arguments")
     args = parser.parse_args(argv)
 
     if args.task in UNIMPLEMENTED_TASKS:
@@ -191,12 +342,28 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1
 
+    extra_dispatch = {
+        "train": task_train,
+        "migrate": task_migrate,
+        "promote": task_promote,
+        "load-demo": task_load_demo,
+    }
+    if args.task in extra_dispatch:
+        try:
+            return extra_dispatch[args.task](args.extra)
+        except FileNotFoundError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
     dispatch = {
         "lint": task_lint,
         "test": task_test,
         "ml-test": task_ml_test,
         "api-test": task_api_test,
         "web-test": task_web_test,
+        "seed": task_seed,
+        "bootstrap": task_bootstrap,
+        "gen-client": task_gen_client,
     }
     try:
         return dispatch[args.task]()
