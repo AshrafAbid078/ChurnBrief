@@ -4,7 +4,7 @@ This file documents how ChurnBrief is implemented and how its features work in c
 
 **Update this file at the end of every build prompt** (Implementation status, Feature map, Agent handoff). If code and this file disagree, fix whichever is wrong and say so in the handoff.
 
-> **Current status:** P7 (M1 frontend: login, dashboard, customer explorer, SHAP profile, model card) verified and complete; Milestone 1 (M1) is done. P8 (upload and batch creation, M2) is next. Last updated 2026-11-18.
+> **Current status:** P8 (M2 CSV upload, template, bounded validation reports, failed-batch retry, and broker dispatch) verified and complete. P9 (Celery worker and reconciliation) is next. Last updated 2026-11-18.
 
 ## Read order and source of truth
 
@@ -29,7 +29,7 @@ Mark a row `Done` only when its "Done when" commands in `build-prompt.md` pass.
 | P5 | M1 | Auth, sessions, CSRF, roles | Done |
 | P6 | M1 | Read-only API and demo loader | Done |
 | P7 | M1 | Frontend: login, dashboard, customers, model info | Done |
-| P8 | M2 | Upload and batch creation | Not started |
+| P8 | M2 | Upload and batch creation | Done |
 | P9 | M2 | Celery worker, reconciliation | Not started |
 | P10 | M2 | Frontend: uploads | Not started |
 | P11 | M3 | Campaign backend | Not started |
@@ -121,6 +121,10 @@ churnbrief/
 - Data scoping: every customer, prediction and campaign query is filtered by an explicit `batch_id` (or the campaign's batch). Never return rows across batches unless the endpoint is the "appearances across uploaded batches" lookup.
 
 ## Feature map
+
+### Available after P8
+
+- **Batch upload, template, errors, and retry (`apps/api/app/`):** Reusable formula-escaped CSV renderer (`core/csv_utils.py`), broker dispatcher (`workers/dispatcher.py`), ingest/validation/retry service (`modules/batches/ingest.py`), routes `GET /api/v1/batches/template`, `POST /api/v1/batches` (streamed 20 MB cap, early `max_rows` 50,000-row cap in `churnbrief_ml.schema`/`validation`, `validation_failed` persistence with 0 customers and HTTP 422 `batch_id`, atomic `queued` batch + customer bulk insert + pinned model before Celery dispatch, HTTP 202 delay notice on broker outage), `GET /api/v1/batches/{id}/errors` (JSON and formula-escaped CSV), and `POST /api/v1/batches/{id}/retry` (analyst-only, row-locked `failed` -> `queued` preserving customers/predictions/pinned model or returning `409 MODEL_VERSION_MISMATCH`). Shared `dataframe_to_customer_dicts` helper reused by `scripts/load_demo_batch.py`, and refreshed OpenAPI `openapi.json` + `schema.d.ts`.
 
 ### Available after P7
 
@@ -284,6 +288,15 @@ Skipped or deferred: ...
 Latest migration: <revision or none>
 Open questions or spec conflicts: ...
 ```
+
+### 2026-11-18, P8
+Built: M2 upload and batch creation (`apps/api/app/core/csv_utils.py`, `apps/api/app/workers/dispatcher.py`, `apps/api/app/modules/batches/{ingest,schemas,router}.py`), added early `max_rows` enforcement in `ml/src/churnbrief_ml/{schema,validation}.py`, refactored `scripts/load_demo_batch.py` to reuse `dataframe_to_customer_dicts`, refreshed OpenAPI client schema (`openapi.json`, `schema.d.ts`), and added tests in `ml/tests/test_validation.py` and `apps/api/tests/test_batches_upload.py`.
+Commands run and results: Verified M1 first (`lint`, `ml-test` 56 passed, `web-test` 4 passed, `api-test` 18 passed against PostgreSQL 16 + Redis 7, offline `next build`, and 2/2 Playwright E2E tests including `/` homepage). TDD red phase for P8 failed with 404/405/422 across all 7 new tests before implementation. After final edits, `python scripts/run.py gen-client`, `python scripts/run.py lint`, `python scripts/run.py ml-test` (57 passed), `python scripts/run.py web-test` (4 passed), and `python scripts/run.py api-test` (26 passed against PostgreSQL 16 + Redis 7, including 7,043-row classic Telco CSV upload returning 202 `queued`, streamed oversize cutoff 413, row-cap 422, 0-customer `validation_failed` persistence, formula-escaped error CSV, live broker-outage `queued` 202 delay notice, failed retry + `MODEL_VERSION_MISMATCH` 409, and analyst/CSRF enforcement) all exited `0`.
+Differential review notes (P8): Reviewed upload, filename/CSV escaping, DB transaction boundaries, and retry paths. Verified: (1) filename sanitized across POSIX/Windows separators with dotfiles/control chars rejected and `.csv` enforced before reading; (2) streaming 64 KB chunks halt immediately past `MAX_UPLOAD_MB` and `parse_csv_bytes(..., max_rows=...)` stops past `MAX_UPLOAD_ROWS` before allocating unbounded DataFrames; (3) `escape_csv_cell` escapes `=`, `+`, `-`, `@`, `\t`, `\r` (and leading-space-padded formula triggers) on error CSV downloads; (4) `UploadBatch(status="queued")` and all `Customer` rows + `audit_log` commit atomically before best-effort Redis/Celery dispatch, leaving `queued` intact if Redis fails; (5) `POST /batches`, `GET /batches/{id}/errors`, and `POST /batches/{id}/retry` enforce `require_role(UserRole.ANALYST)` and `get_current_session` CSRF/Origin checks.
+Skills and tools used (and whether each was actually active): `test-driven-development` and `differential-review` (manual instructions loaded from `.agent-tooling/sources/`); Context7 not active in this session.
+Skipped or deferred: Worker task `app.workers.tasks.score_batch` implementation and 60s `reconcile_batches` beat task are deferred to P9 per `build-prompt.md` (`workers/dispatcher.py` dispatches by canonical task name `"app.workers.tasks.score_batch"`).
+Latest migration: `0001_baseline`.
+Open questions or spec conflicts: None new in P8.
 
 ### 2026-11-18, Windows CI follow-up
 

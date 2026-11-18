@@ -5,10 +5,9 @@ from __future__ import annotations
 import argparse
 import sys
 from datetime import UTC, datetime
-from decimal import Decimal
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import insert, select
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 API_DIR = REPO_ROOT / "apps" / "api"
@@ -19,6 +18,7 @@ from app.core.config import Settings, get_settings  # noqa: E402
 from app.core.db import init_db  # noqa: E402
 from app.ml_runtime.loader import load_model_bundle  # noqa: E402
 from app.modules.auth.models import User  # noqa: E402
+from app.modules.batches.ingest import dataframe_to_customer_dicts  # noqa: E402
 from app.modules.batches.models import ModelVersion, UploadBatch  # noqa: E402
 from app.modules.customers.models import Customer  # noqa: E402
 from app.modules.scoring.service import count_batch_predictions, score_batch_chunk  # noqa: E402
@@ -106,36 +106,9 @@ def load_demo_batch(
         db.flush()
         batch_id = batch.id
 
-        has_churn = "Churn" in cleaned.columns
-        customer_rows: list[Customer] = []
-        for row in cleaned.itertuples(index=False):
-            customer_rows.append(
-                Customer(
-                    batch_id=batch_id,
-                    external_id=str(row.customerID),
-                    gender=str(row.gender),
-                    senior_citizen=int(row.SeniorCitizen),
-                    partner=str(row.Partner),
-                    dependents=str(row.Dependents),
-                    tenure=int(row.tenure),
-                    phone_service=str(row.PhoneService),
-                    multiple_lines=str(row.MultipleLines),
-                    internet_service=str(row.InternetService),
-                    online_security=str(row.OnlineSecurity),
-                    online_backup=str(row.OnlineBackup),
-                    device_protection=str(row.DeviceProtection),
-                    tech_support=str(row.TechSupport),
-                    streaming_tv=str(row.StreamingTV),
-                    streaming_movies=str(row.StreamingMovies),
-                    contract=str(row.Contract),
-                    paperless_billing=str(row.PaperlessBilling),
-                    payment_method=str(row.PaymentMethod),
-                    monthly_charges=Decimal(f"{float(row.MonthlyCharges):.2f}"),
-                    total_charges=Decimal(f"{float(row.TotalCharges):.2f}"),
-                    churn_label=bool(int(row.Churn)) if has_churn else None,
-                )
-            )
-        db.add_all(customer_rows)
+        customer_dicts = dataframe_to_customer_dicts(cleaned, batch_id=batch_id)
+        for start in range(0, len(customer_dicts), 2000):
+            db.execute(insert(Customer), customer_dicts[start : start + 2000])
 
     # Transaction 2: claim batch in scoring state
     with session_factory() as db, db.begin():

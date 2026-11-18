@@ -219,10 +219,10 @@ def validate_dataframe(df: pd.DataFrame) -> ValidationResult:
     )
 
 
-def validate_csv_bytes(data: bytes) -> ValidationResult:
+def validate_csv_bytes(data: bytes, *, max_rows: int | None = None) -> ValidationResult:
     """Strictly parse raw CSV bytes as strings and validate all rules."""
     try:
-        df = parse_csv_bytes(data)
+        df = parse_csv_bytes(data, max_rows=max_rows)
     except CSVParseError as exc:
         return ValidationResult(
             is_valid=False,

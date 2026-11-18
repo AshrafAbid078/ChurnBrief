@@ -186,3 +186,17 @@ def test_classic_telco_csv_validates_cleanly() -> None:
     assert res.row_count == 7043
     assert res.total_errors == 0
     assert res.errors == []
+
+
+def test_validate_csv_bytes_enforces_max_rows() -> None:
+    rows = [_valid_row(customerID=f"ROW-{i}") for i in range(4)]
+    raw_csv = pd.DataFrame(rows).to_csv(index=False).encode("utf-8")
+    ok_res = validate_csv_bytes(raw_csv, max_rows=4)
+    assert ok_res.is_valid is True
+    assert ok_res.row_count == 4
+
+    too_many = validate_csv_bytes(raw_csv, max_rows=3)
+    assert too_many.is_valid is False
+    assert too_many.errors[0].column == "__file__"
+    assert "3" in too_many.errors[0].message
+

@@ -102,3 +102,29 @@ class BatchSummaryResponse(BaseModel):
     histogram: list[HistogramBin]
     revenue_at_risk_by_contract: list[ContractExposureItem]
     top_high_risk_customers: list[TopRiskCustomerItem]
+
+
+class ValidationErrorItemSchema(BaseModel):
+    """Single validation error item reported for an invalid CSV upload."""
+
+    row: int | None
+    column: str
+    message: str
+
+
+class BatchUploadResponse(BatchItemResponse):
+    """Accepted batch response returned after upload or failed-batch retry."""
+
+    batch_id: uuid.UUID
+    dispatched: bool
+    notice: str | None = None
+
+
+class BatchErrorReportResponse(BaseModel):
+    """Bounded validation error report returned by GET /batches/{id}/errors."""
+
+    batch_id: uuid.UUID
+    filename: str
+    status: str
+    error_count: int
+    errors: list[ValidationErrorItemSchema]

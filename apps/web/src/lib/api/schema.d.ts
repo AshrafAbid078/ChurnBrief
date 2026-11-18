@@ -64,6 +64,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/batches/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Template
+         * @description Download the strict Telco CSV template with two synthetic example rows.
+         */
+        get: operations["download_template_api_v1_batches_template_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/batches": {
         parameters: {
             query?: never;
@@ -77,7 +97,11 @@ export interface paths {
          */
         get: operations["batches_list_api_v1_batches_get"];
         put?: never;
-        post?: never;
+        /**
+         * Upload Batch
+         * @description Validate an uploaded Telco CSV strictly, persist queued batch, and dispatch scoring.
+         */
+        post: operations["upload_batch_api_v1_batches_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -98,6 +122,46 @@ export interface paths {
         get: operations["batch_detail_api_v1_batches__batch_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/batches/{batch_id}/errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Batch Errors
+         * @description Return bounded validation errors in JSON or formula-escaped CSV format.
+         */
+        get: operations["batch_errors_api_v1_batches__batch_id__errors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/batches/{batch_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Batch Retry
+         * @description Re-queue a failed batch under its original pinned model version.
+         */
+        post: operations["batch_retry_api_v1_batches__batch_id__retry_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -280,6 +344,25 @@ export interface components {
             risk_tier: ("high" | "medium" | "low") | null;
         };
         /**
+         * BatchErrorReportResponse
+         * @description Bounded validation error report returned by GET /batches/{id}/errors.
+         */
+        BatchErrorReportResponse: {
+            /**
+             * Batch Id
+             * Format: uuid
+             */
+            batch_id: string;
+            /** Filename */
+            filename: string;
+            /** Status */
+            status: string;
+            /** Error Count */
+            error_count: number;
+            /** Errors */
+            errors: components["schemas"]["ValidationErrorItemSchema"][];
+        };
+        /**
          * BatchItemResponse
          * @description Summary row for one uploaded CSV batch.
          */
@@ -377,6 +460,60 @@ export interface components {
             revenue_at_risk_by_contract: components["schemas"]["ContractExposureItem"][];
             /** Top High Risk Customers */
             top_high_risk_customers: components["schemas"]["TopRiskCustomerItem"][];
+        };
+        /**
+         * BatchUploadResponse
+         * @description Accepted batch response returned after upload or failed-batch retry.
+         */
+        BatchUploadResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Filename */
+            filename: string;
+            /** Status */
+            status: string;
+            /** Row Count */
+            row_count: number | null;
+            /** Scored Count */
+            scored_count: number;
+            /** Error Count */
+            error_count: number;
+            /** Model Version Id */
+            model_version_id: string | null;
+            /** Model Version */
+            model_version: string | null;
+            /** Scoring Attempt */
+            scoring_attempt: number;
+            /** Error Code */
+            error_code: string | null;
+            /** Error Message */
+            error_message: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Started At */
+            started_at: string | null;
+            /** Completed At */
+            completed_at: string | null;
+            /**
+             * Batch Id
+             * Format: uuid
+             */
+            batch_id: string;
+            /** Dispatched */
+            dispatched: boolean;
+            /** Notice */
+            notice?: string | null;
+        };
+        /** Body_upload_batch_api_v1_batches_post */
+        Body_upload_batch_api_v1_batches_post: {
+            /** File */
+            file: string;
         };
         /**
          * ContractExposureItem
@@ -750,6 +887,18 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /**
+         * ValidationErrorItemSchema
+         * @description Single validation error item reported for an invalid CSV upload.
+         */
+        ValidationErrorItemSchema: {
+            /** Row */
+            row: number | null;
+            /** Column */
+            column: string;
+            /** Message */
+            message: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -828,6 +977,26 @@ export interface operations {
             };
         };
     };
+    download_template_api_v1_batches_template_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     batches_list_api_v1_batches_get: {
         parameters: {
             query?: {
@@ -860,6 +1029,39 @@ export interface operations {
             };
         };
     };
+    upload_batch_api_v1_batches_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_batch_api_v1_batches_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchUploadResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     batch_detail_api_v1_batches__batch_id__get: {
         parameters: {
             query?: never;
@@ -878,6 +1080,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BatchItemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    batch_errors_api_v1_batches__batch_id__errors_get: {
+        parameters: {
+            query?: {
+                format?: "json" | "csv";
+            };
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchErrorReportResponse"];
+                    "text/csv": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    batch_retry_api_v1_batches__batch_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchUploadResponse"];
                 };
             };
             /** @description Validation Error */

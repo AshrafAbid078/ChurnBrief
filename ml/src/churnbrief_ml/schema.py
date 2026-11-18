@@ -108,7 +108,7 @@ class CSVParseError(ValueError):
         self.column = column
 
 
-def parse_csv_bytes(data: bytes) -> pd.DataFrame:
+def parse_csv_bytes(data: bytes, *, max_rows: int | None = None) -> pd.DataFrame:
     """Decode UTF-8 (with optional BOM) CSV bytes with every cell preserved as str."""
     if not data or not data.strip():
         raise CSVParseError("CSV file is empty")
@@ -135,6 +135,12 @@ def parse_csv_bytes(data: bytes) -> pd.DataFrame:
     expected_width = len(header)
     rows: list[list[str]] = []
     for row_idx, row in enumerate(reader, start=1):
+        if max_rows is not None and row_idx > max_rows:
+            raise CSVParseError(
+                f"CSV exceeds maximum limit of {max_rows} data rows",
+                row=row_idx,
+                column="__file__",
+            )
         if len(row) != expected_width:
             raise CSVParseError(
                 f"Expected {expected_width} columns, found {len(row)}",
