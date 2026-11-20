@@ -28,6 +28,41 @@ export type CustomerExplanationResponse =
 
 export type ModelInfoResponse = components["schemas"]["ModelInfoResponse"];
 
+export type ActionCatalogCreateRequest =
+  components["schemas"]["ActionCatalogCreateRequest"];
+export type ActionCatalogItemResponse =
+  components["schemas"]["ActionCatalogItemResponse"];
+export type ActionCatalogListResponse =
+  components["schemas"]["ActionCatalogListResponse"];
+export type EligibilityRuleSchema =
+  components["schemas"]["EligibilityRuleSchema"];
+export type EligibilityOp = EligibilityRuleSchema["op"];
+export type CampaignActionInput = components["schemas"]["CampaignActionInput"];
+export type CampaignActionResponse =
+  components["schemas"]["CampaignActionResponse"];
+export type CampaignActionSummaryItem =
+  components["schemas"]["CampaignActionSummaryItem"];
+export type CampaignPreviewTotalsResponse =
+  components["schemas"]["CampaignPreviewTotalsResponse"];
+export type CampaignAssignmentResponse =
+  components["schemas"]["CampaignAssignmentResponse"];
+export type CampaignListItemResponse =
+  components["schemas"]["CampaignListItemResponse"];
+export type CampaignListResponse = components["schemas"]["CampaignListResponse"];
+export type CampaignDetailResponse =
+  components["schemas"]["CampaignDetailResponse"];
+export type CampaignWriteRequest = components["schemas"]["CampaignWriteRequest"];
+export type CampaignApproveRequest =
+  components["schemas"]["CampaignApproveRequest"];
+export type CampaignStatus = CampaignDetailResponse["status"];
+
+export interface CampaignQueryParams {
+  page?: number;
+  page_size?: number;
+  batch_id?: string;
+  status?: CampaignStatus;
+}
+
 export type CustomerSortOption =
   | "probability_desc"
   | "probability_asc"

@@ -81,3 +81,28 @@ export const BATCH_UI_LABELS = {
   pollingActive: "Polling status every 2.5s",
   noCustomersPersisted: "Zero customer rows were persisted from this invalid upload.",
 } as const;
+
+export const CAMPAIGN_STATUS_LABELS = {
+  draft: "Draft",
+  previewed: "Previewed",
+  approved: "Approved",
+  archived: "Archived",
+} as const;
+
+export const CAMPAIGN_LABELS = {
+  assumptionsPanelTitle: "Assumptions",
+  assumptionsDisclaimer:
+    "Save rates, margin, horizon, and all-in per-customer action costs are Assumed, not measured. Expected net gain and budget allocation are Calculated scenarios, never verified causal treatment effects.",
+  actionCostHint:
+    "Enter full estimated per-customer campaign cost including any discount value (never derived from action name).",
+  greedyHeuristicNote:
+    "Deterministic greedy allocation ordered by gain per dollar (zero-cost positive-gain actions first). Heuristic scenario allocation, not a guaranteed global optimum.",
+  analystOnlyBuilderNote:
+    "Creating, editing, and previewing campaigns require an Analyst account. Manager accounts review frozen previews and approve campaigns.",
+  managerApprovalHint:
+    "Only a Manager account can approve a previewed campaign (UI hint; enforced by the API).",
+  approvedImmutableNote:
+    "Approved campaigns and frozen assignments are immutable. Exports use these frozen rows and snapshotted assumptions rather than live catalog defaults.",
+  staleConflictPrompt:
+    "This campaign changed since the preview was generated. Refresh the campaign and preview again before approving.",
+} as const;

@@ -1,5 +1,6 @@
 import {
   getBatchStatusStyle,
+  getCampaignStatusStyle,
   getRiskTierStyle,
   type RiskTier,
 } from "@/lib/format";
@@ -53,6 +54,21 @@ export function RoleBadge({ role }: { role: UserRole }) {
 
 export function BatchStatusBadge({ status }: { status: string }) {
   const { label, className, dotClassName } = getBatchStatusStyle(status);
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold ${className}`}
+    >
+      <span
+        className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotClassName}`}
+        aria-hidden="true"
+      />
+      <span>{label}</span>
+    </span>
+  );
+}
+
+export function CampaignStatusBadge({ status }: { status: string }) {
+  const { label, className, dotClassName } = getCampaignStatusStyle(status);
   return (
     <span
       className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold ${className}`}

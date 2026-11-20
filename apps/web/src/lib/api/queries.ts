@@ -5,10 +5,17 @@ import {
 } from "@tanstack/react-query";
 import {
   ApiRequestError,
+  approveCampaign,
+  archiveCampaign,
+  createCampaign,
+  createCatalogAction,
+  fetchActions,
   fetchBatch,
   fetchBatches,
   fetchBatchErrors,
   fetchBatchSummary,
+  fetchCampaignDetail,
+  fetchCampaigns,
   fetchCurrentModel,
   fetchCurrentUser,
   fetchCustomerExplanation,
@@ -17,10 +24,16 @@ import {
   getReadiness,
   loginWithPassword,
   logoutSession,
+  previewCampaign,
   retryBatch,
+  updateCampaign,
   uploadBatchCsv,
 } from "./client";
 import type {
+  ActionCatalogCreateRequest,
+  CampaignApproveRequest,
+  CampaignQueryParams,
+  CampaignWriteRequest,
   CustomerQueryParams,
   LoginRequest,
   UploadProgressEvent,
@@ -46,6 +59,11 @@ export const queryKeys = {
   customerExplanation: (customerId: string) =>
     ["customers", customerId, "explanation"] as const,
   currentModel: ["models", "current"] as const,
+  actions: ["actions"] as const,
+  campaigns: (params?: CampaignQueryParams) =>
+    ["campaigns", params ?? {}] as const,
+  campaignDetail: (campaignId: string) =>
+    ["campaigns", "detail", campaignId] as const,
 };
 
 function shouldRetryRequest(failureCount: number, error: unknown): boolean {
@@ -229,6 +247,112 @@ export function useRetryBatchMutation() {
     onSuccess: (_data, batchId) => {
       void client.invalidateQueries({ queryKey: ["batches"] });
       void client.invalidateQueries({ queryKey: queryKeys.batchDetail(batchId) });
+    },
+  });
+}
+
+export function useActions(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.actions,
+    queryFn: ({ signal }) => fetchActions(signal),
+    enabled,
+    retry: shouldRetryRequest,
+    staleTime: 60_000,
+  });
+}
+
+export function useCreateActionMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: ActionCatalogCreateRequest) =>
+      createCatalogAction(payload),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: queryKeys.actions });
+    },
+  });
+}
+
+export function useCampaigns(
+  params?: CampaignQueryParams,
+  enabled = true
+) {
+  return useQuery({
+    queryKey: queryKeys.campaigns(params),
+    queryFn: ({ signal }) => fetchCampaigns(params, signal),
+    enabled,
+    retry: shouldRetryRequest,
+    staleTime: 15_000,
+  });
+}
+
+export function useCampaignDetail(
+  campaignId: string | null,
+  enabled = true
+) {
+  return useQuery({
+    queryKey: queryKeys.campaignDetail(campaignId ?? "none"),
+    queryFn: ({ signal }) => fetchCampaignDetail(campaignId!, signal),
+    enabled: Boolean(campaignId) && enabled,
+    retry: shouldRetryRequest,
+    staleTime: 15_000,
+  });
+}
+
+export function useCreateCampaignMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: CampaignWriteRequest) => createCampaign(payload),
+    onSuccess: (detail) => {
+      void client.invalidateQueries({ queryKey: ["campaigns"] });
+      client.setQueryData(queryKeys.campaignDetail(detail.id), detail);
+    },
+  });
+}
+
+export function useUpdateCampaignMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { campaignId: string; data: CampaignWriteRequest }) =>
+      updateCampaign(payload.campaignId, payload.data),
+    onSuccess: (detail) => {
+      void client.invalidateQueries({ queryKey: ["campaigns"] });
+      client.setQueryData(queryKeys.campaignDetail(detail.id), detail);
+    },
+  });
+}
+
+export function usePreviewCampaignMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (campaignId: string) => previewCampaign(campaignId),
+    onSuccess: (detail) => {
+      void client.invalidateQueries({ queryKey: ["campaigns"] });
+      client.setQueryData(queryKeys.campaignDetail(detail.id), detail);
+    },
+  });
+}
+
+export function useApproveCampaignMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: {
+      campaignId: string;
+      body?: CampaignApproveRequest;
+    }) => approveCampaign(payload.campaignId, payload.body),
+    onSuccess: (detail) => {
+      void client.invalidateQueries({ queryKey: ["campaigns"] });
+      client.setQueryData(queryKeys.campaignDetail(detail.id), detail);
+    },
+  });
+}
+
+export function useArchiveCampaignMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (campaignId: string) => archiveCampaign(campaignId),
+    onSuccess: (detail) => {
+      void client.invalidateQueries({ queryKey: ["campaigns"] });
+      client.setQueryData(queryKeys.campaignDetail(detail.id), detail);
     },
   });
 }

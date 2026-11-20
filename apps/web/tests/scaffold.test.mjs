@@ -15,9 +15,14 @@ test("ChurnBrief web scaffold directories and M1 pages exist", () => {
     "src/app/customers/page.tsx",
     "src/app/customers/[id]/page.tsx",
     "src/app/campaigns/page.tsx",
+    "src/app/campaigns/new/page.tsx",
+    "src/app/campaigns/[id]/page.tsx",
     "src/app/model/page.tsx",
     "src/components/AppShell.tsx",
     "src/components/Providers.tsx",
+    "src/components/campaigns/AssumptionsPanel.tsx",
+    "src/components/campaigns/CampaignPreviewResults.tsx",
+    "src/components/forms/CampaignBuilderForm.tsx",
     "src/components/ui/Badges.tsx",
     "src/components/ui/States.tsx",
     "src/components/charts/ProbabilityHistogramChart.tsx",
@@ -99,4 +104,26 @@ test("Batch upload client, polling hooks, and status labels meet M2 contract", (
   assert.match(queriesSource, /BATCH_POLL_INTERVAL_MS/);
   assert.match(queriesSource, /isBatchActive/);
   assert.match(queriesSource, /refetchInterval/);
+});
+
+test("Campaign client, labels, and eligibility whitelist meet M3 contract", () => {
+  const labelsSource = fs.readFileSync(
+    path.join(webRoot, "src/lib/labels.ts"),
+    "utf8"
+  );
+  const clientSource = fs.readFileSync(
+    path.join(webRoot, "src/lib/api/client.ts"),
+    "utf8"
+  );
+  const queriesSource = fs.readFileSync(
+    path.join(webRoot, "src/lib/api/queries.ts"),
+    "utf8"
+  );
+  assert.match(labelsSource, /CAMPAIGN_STATUS_LABELS/);
+  assert.match(labelsSource, /CAMPAIGN_LABELS/);
+  assert.match(clientSource, /\/api\/v1\/campaigns/);
+  assert.match(clientSource, /\/api\/v1\/actions/);
+  assert.match(clientSource, /\/export/);
+  assert.match(queriesSource, /useApproveCampaignMutation/);
+  assert.match(queriesSource, /usePreviewCampaignMutation/);
 });

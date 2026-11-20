@@ -1,4 +1,8 @@
-import { BATCH_STATUS_LABELS, RISK_TIER_LABELS } from "./labels";
+import {
+  BATCH_STATUS_LABELS,
+  CAMPAIGN_STATUS_LABELS,
+  RISK_TIER_LABELS,
+} from "./labels";
 
 export type RiskTier = "high" | "medium" | "low";
 
@@ -198,6 +202,55 @@ export function getBatchStatusStyle(status: string): {
         label: BATCH_STATUS_LABELS.validation_failed,
         className: "border-[#fda4af] bg-[#fff1f2] text-[#9f1239]",
         dotClassName: "bg-[#be123c]",
+      };
+    default:
+      return {
+        label: status,
+        className: "border-[#cbd5e1] bg-[#f1f5f9] text-[#334155]",
+        dotClassName: "bg-[#64748b]",
+      };
+  }
+}
+
+export function formatPercent(
+  value: number | null | undefined,
+  digits = 1
+): string {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return "—";
+  }
+  return `${(value * 100).toFixed(digits)}%`;
+}
+
+export function getCampaignStatusStyle(status: string): {
+  label: string;
+  className: string;
+  dotClassName: string;
+} {
+  switch (status) {
+    case "draft":
+      return {
+        label: CAMPAIGN_STATUS_LABELS.draft,
+        className: "border-[#cbd5e1] bg-[#f8fafc] text-[#334155]",
+        dotClassName: "bg-[#64748b]",
+      };
+    case "previewed":
+      return {
+        label: CAMPAIGN_STATUS_LABELS.previewed,
+        className: "border-[#93c5fd] bg-[#eff6ff] text-[#1e40af]",
+        dotClassName: "bg-[#1d4ed8]",
+      };
+    case "approved":
+      return {
+        label: CAMPAIGN_STATUS_LABELS.approved,
+        className: "border-[#86efac] bg-[#f0fdf4] text-[#166534]",
+        dotClassName: "bg-[#15803d]",
+      };
+    case "archived":
+      return {
+        label: CAMPAIGN_STATUS_LABELS.archived,
+        className: "border-[#fcd34d] bg-[#fffbeb] text-[#92400e]",
+        dotClassName: "bg-[#d97706]",
       };
     default:
       return {

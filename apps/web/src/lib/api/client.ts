@@ -1,10 +1,18 @@
 import type {
+  ActionCatalogCreateRequest,
+  ActionCatalogItemResponse,
+  ActionCatalogListResponse,
   ApiErrorEnvelope,
   BatchErrorReportResponse,
   BatchItemResponse,
   BatchListResponse,
   BatchSummaryResponse,
   BatchUploadResponse,
+  CampaignApproveRequest,
+  CampaignDetailResponse,
+  CampaignListResponse,
+  CampaignQueryParams,
+  CampaignWriteRequest,
   CustomerExplanationResponse,
   CustomerListResponse,
   CustomerProfileResponse,
@@ -440,4 +448,106 @@ export async function fetchCurrentModel(
   signal?: AbortSignal
 ): Promise<ModelInfoResponse> {
   return apiRequest<ModelInfoResponse>("/api/v1/models/current", { signal });
+}
+
+export async function fetchActions(
+  signal?: AbortSignal
+): Promise<ActionCatalogListResponse> {
+  return apiRequest<ActionCatalogListResponse>("/api/v1/actions", { signal });
+}
+
+export async function createCatalogAction(
+  payload: ActionCatalogCreateRequest
+): Promise<ActionCatalogItemResponse> {
+  return apiRequest<ActionCatalogItemResponse>("/api/v1/actions", {
+    method: "POST",
+    body: payload,
+  });
+}
+
+export async function fetchCampaigns(
+  params?: CampaignQueryParams,
+  signal?: AbortSignal
+): Promise<CampaignListResponse> {
+  const search = new URLSearchParams({
+    page: String(params?.page ?? 1),
+    page_size: String(params?.page_size ?? 25),
+  });
+  if (params?.batch_id) {
+    search.set("batch_id", params.batch_id);
+  }
+  if (params?.status) {
+    search.set("status", params.status);
+  }
+  return apiRequest<CampaignListResponse>(
+    `/api/v1/campaigns?${search.toString()}`,
+    { signal }
+  );
+}
+
+export async function fetchCampaignDetail(
+  campaignId: string,
+  signal?: AbortSignal
+): Promise<CampaignDetailResponse> {
+  return apiRequest<CampaignDetailResponse>(
+    `/api/v1/campaigns/${encodeURIComponent(campaignId)}`,
+    { signal }
+  );
+}
+
+export async function createCampaign(
+  payload: CampaignWriteRequest
+): Promise<CampaignDetailResponse> {
+  return apiRequest<CampaignDetailResponse>("/api/v1/campaigns", {
+    method: "POST",
+    body: payload,
+  });
+}
+
+export async function updateCampaign(
+  campaignId: string,
+  payload: CampaignWriteRequest
+): Promise<CampaignDetailResponse> {
+  return apiRequest<CampaignDetailResponse>(
+    `/api/v1/campaigns/${encodeURIComponent(campaignId)}`,
+    {
+      method: "PUT",
+      body: payload,
+    }
+  );
+}
+
+export async function previewCampaign(
+  campaignId: string
+): Promise<CampaignDetailResponse> {
+  return apiRequest<CampaignDetailResponse>(
+    `/api/v1/campaigns/${encodeURIComponent(campaignId)}/preview`,
+    { method: "POST" }
+  );
+}
+
+export async function approveCampaign(
+  campaignId: string,
+  payload?: CampaignApproveRequest
+): Promise<CampaignDetailResponse> {
+  return apiRequest<CampaignDetailResponse>(
+    `/api/v1/campaigns/${encodeURIComponent(campaignId)}/approve`,
+    {
+      method: "POST",
+      body: payload,
+    }
+  );
+}
+
+export async function archiveCampaign(
+  campaignId: string
+): Promise<CampaignDetailResponse> {
+  return apiRequest<CampaignDetailResponse>(
+    `/api/v1/campaigns/${encodeURIComponent(campaignId)}/archive`,
+    { method: "POST" }
+  );
+}
+
+export function getCampaignExportCsvUrl(campaignId: string): string {
+  return `${getApiBaseUrl()}/api/v1/campaigns/${encodeURIComponent(campaignId)}/export`;
 }

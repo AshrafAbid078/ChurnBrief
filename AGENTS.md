@@ -4,7 +4,7 @@ This file documents how ChurnBrief is implemented and how its features work in c
 
 **Update this file at the end of every build prompt** (Implementation status, Feature map, Agent handoff). If code and this file disagree, fix whichever is wrong and say so in the handoff.
 
-> **Current status:** P11 (M3 campaign backend: action catalog, eligibility evaluator, Decimal greedy optimizer, transactional preview, locked approval, archive, and formula-escaped export) verified and complete. P12 (M3 campaign frontend) is next. Last updated 2026-11-20.
+> **Current status:** P12 (M3 campaign frontend: list, builder, eligibility editor, preview results, always-visible Assumptions panel, manager approval, archive, export, and 409 conflict handling) verified and complete. P13 (M3 hardening, benchmark, v1.0.0) is next. Last updated 2026-11-20.
 
 ## Read order and source of truth
 
@@ -33,7 +33,7 @@ Mark a row `Done` only when its "Done when" commands in `build-prompt.md` pass.
 | P9 | M2 | Celery worker, reconciliation | Done |
 | P10 | M2 | Frontend: uploads | Done |
 | P11 | M3 | Campaign backend | Done |
-| P12 | M3 | Campaign frontend | Not started |
+| P12 | M3 | Campaign frontend | Done |
 | P13 | M3 | Hardening, benchmark, v1.0.0 | Not started |
 
 ## Project layout
@@ -121,6 +121,10 @@ churnbrief/
 - Data scoping: every customer, prediction and campaign query is filtered by an explicit `batch_id` (or the campaign's batch). Never return rows across batches unless the endpoint is the "appearances across uploaded batches" lookup.
 
 ## Feature map
+
+### Available after P12
+
+- **M3 Campaign Frontend (`apps/web/src/`):** Full campaign workflow across `/campaigns` (`app/campaigns/page.tsx`: paginated list with status/batch filters and evidence badges), `/campaigns/new` (`app/campaigns/new/page.tsx`: analyst-only campaign builder with catalog quick-add, inline catalog action creation, campaign-owned action snapshots, and typed whitelisted eligibility rule builder via `components/forms/CampaignBuilderForm.tsx` + `lib/campaigns/eligibility.ts`), and `/campaigns/[id]` (`app/campaigns/[id]/page.tsx`: always-visible `AssumptionsPanel`, inline edit with revision invalidation, `CampaignPreviewResults` KPI strip / zero-result explanation / by-action breakdown / searchable paginated frozen assignments table, manager-only `Approve campaign` with optimistic revision + hash payload, `409 Conflict` banner with `Preview again` prompt, immutable `approved` banner, `Export approved CSV` link, and two-step `Archive campaign`). Typed API client/hooks in `lib/api/{types,client,queries}.ts`, status badges in `components/ui/Badges.tsx`, and honesty labels in `lib/labels.ts`. Verified by `apps/web/tests/scaffold.test.mjs` and live Playwright E2E suite `apps/web/tests/e2e/m3.spec.ts` + `m2.spec.ts` + `m1.spec.ts`.
 
 ### Available after P11
 
@@ -300,6 +304,14 @@ Skipped or deferred: ...
 Latest migration: <revision or none>
 Open questions or spec conflicts: ...
 ```
+
+### 2026-11-20, P12
+Built: M3 campaign frontend (`apps/web/src/app/campaigns/{page,new/page,[id]/page}.tsx`, `apps/web/src/components/campaigns/{AssumptionsPanel,CampaignPreviewResults}.tsx`, `apps/web/src/components/forms/CampaignBuilderForm.tsx`, `apps/web/src/lib/campaigns/eligibility.ts`, updated `apps/web/src/lib/{labels,format}.ts`, `apps/web/src/components/ui/Badges.tsx`, `apps/web/src/lib/api/{types,client,queries}.ts`, extended `apps/web/tests/scaffold.test.mjs`, and added Playwright E2E suite `apps/web/tests/e2e/m3.spec.ts`).
+Commands run and results: After final edits, `python scripts/run.py lint` (Ruff + ESLint + TypeScript typecheck), `python scripts/run.py ml-test` (57 passed), `python scripts/run.py web-test` (6 passed), `pnpm --dir apps/web build` (all 13 routes built cleanly), and live Playwright E2E suite (`pnpm --dir apps/web test:e2e` against FastAPI Uvicorn + Celery `--pool=solo` + PostgreSQL 16 + Redis 7.4 + Next.js production server) passed 6/6 (`m1.spec.ts` 2/2, `m2.spec.ts` 2/2, `m3.spec.ts` 2/2 covering create -> preview -> analyst cannot approve in UI or API 403 -> manager approve -> frozen CSV export with `Assumed, not measured`, zero-result budget explanation, and 409 conflict with `Preview again` recovery). Desktop (`1440x900`) and mobile (`390x844`) screenshots inspected with zero horizontal overflow, zero page errors, zero 5xx responses, and zero authenticated console errors.
+Skills and tools used (and whether each was actually active): `impeccable` (`operate.md` / `craft-floor.md`), `vercel-agent-skills` (`web-design-guidelines`), and Playwright CLI/E2E (`@playwright/test` installed locally; skill docs loaded manually from `.agent-tooling/sources/`); Context7 not active in this session.
+Skipped or deferred: Hardening, benchmark script, `scripts/run.py up/down`, and v1.0.0 release checklist (`P13`).
+Latest migration: `0001_baseline`.
+Open questions or spec conflicts: None new in P12.
 
 ### 2026-11-20, P11
 Built: M3 campaign backend (`apps/api/app/modules/campaigns/{eligibility,optimizer,schemas,service,router}.py`, registered `actions_router` and `campaigns_router` in `apps/api/app/modules/__init__.py`), regenerated OpenAPI schema & TypeScript client (`apps/web/src/lib/api/{openapi.json,schema.d.ts}`), and added unit/Hypothesis + live PostgreSQL/Redis integration tests (`apps/api/tests/{test_campaigns_unit,test_campaigns_api}.py`).
