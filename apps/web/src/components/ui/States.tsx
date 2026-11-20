@@ -109,6 +109,28 @@ export function formatApiErrorMessage(err: unknown): {
         isModelMismatch: true,
       };
     }
+    if (err.code === "CSRF_FAILED") {
+      return {
+        title: "Security verification failed (CSRF)",
+        description:
+          "Your security token could not be verified. Refresh the page or sign in again before retrying this write action.",
+        isModelMismatch: false,
+      };
+    }
+    if (err.status === 403 || err.code === "FORBIDDEN") {
+      return {
+        title: "Permission required",
+        description: err.message,
+        isModelMismatch: false,
+      };
+    }
+    if (err.status === 409 || err.code === "CONFLICT") {
+      return {
+        title: "Action conflicts with current state",
+        description: err.message,
+        isModelMismatch: false,
+      };
+    }
     return {
       title: `Request failed (${err.code})`,
       description: err.message,

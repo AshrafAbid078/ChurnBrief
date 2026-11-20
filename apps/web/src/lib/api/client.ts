@@ -1,8 +1,10 @@
 import type {
   ApiErrorEnvelope,
+  BatchErrorReportResponse,
   BatchItemResponse,
   BatchListResponse,
   BatchSummaryResponse,
+  BatchUploadResponse,
   CustomerExplanationResponse,
   CustomerListResponse,
   CustomerProfileResponse,
@@ -10,7 +12,10 @@ import type {
   LoginRequest,
   ModelInfoResponse,
   ReadyCheckResponse,
+  UploadProgressEvent,
+  UploadValidationErrorDetails,
   UserResponse,
+  ValidationErrorItemSchema,
 } from "./types";
 
 const DEFAULT_API_BASE_URL = "http://localhost:8000";
@@ -232,6 +237,158 @@ export async function fetchBatchSummary(
     `/api/v1/batches/${batchId}/summary`,
     { signal }
   );
+}
+
+export function getBatchTemplateUrl(): string {
+  return `${getApiBaseUrl()}/api/v1/batches/template`;
+}
+
+export function getBatchErrorsCsvUrl(batchId: string): string {
+  return `${getApiBaseUrl()}/api/v1/batches/${encodeURIComponent(batchId)}/errors?format=csv`;
+}
+
+export async function fetchBatchErrors(
+  batchId: string,
+  signal?: AbortSignal
+): Promise<BatchErrorReportResponse> {
+  return apiRequest<BatchErrorReportResponse>(
+    `/api/v1/batches/${encodeURIComponent(batchId)}/errors?format=json`,
+    { signal }
+  );
+}
+
+export async function retryBatch(batchId: string): Promise<BatchUploadResponse> {
+  return apiRequest<BatchUploadResponse>(
+    `/api/v1/batches/${encodeURIComponent(batchId)}/retry`,
+    { method: "POST" }
+  );
+}
+
+export function extractValidationErrorDetails(
+  details: unknown
+): UploadValidationErrorDetails | null {
+  if (!details || typeof details !== "object") {
+    return null;
+  }
+  const raw = details as Record<string, unknown>;
+  const batchId = typeof raw.batch_id === "string" ? raw.batch_id : undefined;
+  const rowCount =
+    typeof raw.row_count === "number" ? raw.row_count : undefined;
+  const errorCount =
+    typeof raw.error_count === "number" ? raw.error_count : undefined;
+
+  let errors: ValidationErrorItemSchema[] | undefined;
+  if (Array.isArray(raw.errors)) {
+    errors = raw.errors
+      .filter(
+        (item): item is Record<string, unknown> =>
+          Boolean(item) && typeof item === "object"
+      )
+      .map((item) => ({
+        row: typeof item.row === "number" ? item.row : null,
+        column: typeof item.column === "string" ? item.column : "file",
+        message: typeof item.message === "string" ? item.message : "",
+      }));
+  }
+
+  if (
+    batchId === undefined &&
+    rowCount === undefined &&
+    errorCount === undefined &&
+    errors === undefined
+  ) {
+    return null;
+  }
+
+  return {
+    batch_id: batchId,
+    row_count: rowCount,
+    error_count: errorCount,
+    errors,
+  };
+}
+
+export function uploadBatchCsv(
+  file: File,
+  onProgress?: (event: UploadProgressEvent) => void
+): Promise<BatchUploadResponse> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${getApiBaseUrl()}/api/v1/batches`, true);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader("Accept", "application/json");
+
+    const csrf = readCsrfCookie();
+    if (csrf) {
+      xhr.setRequestHeader("X-CSRF-Token", csrf);
+    }
+
+    xhr.upload.onprogress = (event) => {
+      if (!onProgress) {
+        return;
+      }
+      const total = event.lengthComputable && event.total > 0 ? event.total : file.size;
+      const percent =
+        total > 0 ? Math.min(100, Math.round((event.loaded / total) * 100)) : 50;
+      onProgress({ loaded: event.loaded, total, percent });
+    };
+
+    xhr.upload.onload = () => {
+      onProgress?.({ loaded: file.size, total: file.size, percent: 100 });
+    };
+
+    xhr.onload = () => {
+      let parsed: unknown = null;
+      if (xhr.responseText) {
+        try {
+          parsed = JSON.parse(xhr.responseText) as unknown;
+        } catch {
+          parsed = null;
+        }
+      }
+
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(parsed as BatchUploadResponse);
+        return;
+      }
+
+      const envelope = parsed as ApiErrorEnvelope | null;
+      const code =
+        envelope?.error?.code ??
+        (xhr.status === 401 ? "UNAUTHENTICATED" : "HTTP_ERROR");
+      const message =
+        envelope?.error?.message ??
+        `Upload failed with status ${xhr.status}.`;
+
+      if (xhr.status === 401) {
+        onUnauthorizedHandler?.();
+      }
+
+      reject(
+        new ApiRequestError(xhr.status, code, message, envelope?.error?.details)
+      );
+    };
+
+    xhr.onerror = () => {
+      reject(
+        new ApiRequestError(
+          0,
+          "NETWORK_ERROR",
+          "Unable to reach the ChurnBrief API while uploading CSV."
+        )
+      );
+    };
+
+    xhr.onabort = () => {
+      reject(
+        new ApiRequestError(0, "UPLOAD_ABORTED", "CSV upload was cancelled.")
+      );
+    };
+
+    const formData = new FormData();
+    formData.append("file", file, file.name);
+    xhr.send(formData);
+  });
 }
 
 export async function fetchCustomers(

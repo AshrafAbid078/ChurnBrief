@@ -4,7 +4,7 @@ This file documents how ChurnBrief is implemented and how its features work in c
 
 **Update this file at the end of every build prompt** (Implementation status, Feature map, Agent handoff). If code and this file disagree, fix whichever is wrong and say so in the handoff.
 
-> **Current status:** P9 (M2 Celery worker with fenced leases, chunked scoring, and reconciliation) verified and complete. P10 (M2 frontend uploads) is next. Last updated 2026-11-18.
+> **Current status:** P10 (M2 frontend uploads, polling, validation error reports, and retry UI) verified and complete; Milestone 2 is complete. P11 (M3 campaign backend) is next. Last updated 2026-11-20.
 
 ## Read order and source of truth
 
@@ -31,7 +31,7 @@ Mark a row `Done` only when its "Done when" commands in `build-prompt.md` pass.
 | P7 | M1 | Frontend: login, dashboard, customers, model info | Done |
 | P8 | M2 | Upload and batch creation | Done |
 | P9 | M2 | Celery worker, reconciliation | Done |
-| P10 | M2 | Frontend: uploads | Not started |
+| P10 | M2 | Frontend: uploads | Done |
 | P11 | M3 | Campaign backend | Not started |
 | P12 | M3 | Campaign frontend | Not started |
 | P13 | M3 | Hardening, benchmark, v1.0.0 | Not started |
@@ -121,6 +121,10 @@ churnbrief/
 - Data scoping: every customer, prediction and campaign query is filtered by an explicit `batch_id` (or the campaign's batch). Never return rows across batches unless the endpoint is the "appearances across uploaded batches" lookup.
 
 ## Feature map
+
+### Available after P10
+
+- **M2 Upload Frontend (`apps/web/src/`):** Full `/batches` workspace (`app/batches/page.tsx`) with strict CSV template download (`GET /api/v1/batches/template`), analyst CSV upload form with drag-and-drop and real XHR upload progress (`components/forms/BatchUploadPanel.tsx`, `lib/api/client.ts:uploadBatchCsv` attaching `X-CSRF-Token` + credentials), semantic status chips (`components/ui/Badges.tsx:BatchStatusBadge` using `lib/labels.ts:BATCH_STATUS_LABELS`), automatic 2.5 s TanStack Query polling (`lib/api/queries.ts:useBatches`, `useBatch`) that pauses automatically once all batches reach terminal states, bounded validation error report viewer with formula-escaped CSV download (`components/tables/BatchErrorReportPanel.tsx`), analyst-only `Retry scoring` on `failed` batches surfacing `409 MODEL_VERSION_MISMATCH` recovery guidance, processing delay notices when a batch stays `queued` over 60 s or when dispatch returns `dispatched: false`, read-only manager surface, and disabled dashboard/customer navigation for unfinished batches (updated in `app/dashboard/page.tsx`). Verified by `apps/web/tests/scaffold.test.mjs` and live Playwright E2E suite `apps/web/tests/e2e/m2.spec.ts` + `m1.spec.ts`.
 
 ### Available after P9
 
@@ -292,6 +296,14 @@ Skipped or deferred: ...
 Latest migration: <revision or none>
 Open questions or spec conflicts: ...
 ```
+
+### 2026-11-20, P10
+Built: M2 frontend upload and batch monitoring workspace (`apps/web/src/app/batches/page.tsx`, `apps/web/src/components/forms/BatchUploadPanel.tsx`, `apps/web/src/components/tables/BatchErrorReportPanel.tsx`, `apps/web/src/components/ui/{Badges,Icons,States}.tsx`, `apps/web/src/lib/{labels,format}.ts`, `apps/web/src/lib/api/{types,client,queries}.ts`, updated `apps/web/src/app/dashboard/page.tsx` empty/unfinished states, extended `apps/web/tests/scaffold.test.mjs`, and added Playwright E2E suite `apps/web/tests/e2e/m2.spec.ts`).
+Commands run and results: `pnpm --dir apps/web lint`, `pnpm --dir apps/web typecheck`, `pnpm --dir apps/web test` (5/5 passed), and `pnpm --dir apps/web build` (all 11 routes built cleanly) exited `0`. Live Playwright E2E suite (`pnpm --dir apps/web test:e2e` against FastAPI Uvicorn + Celery `--pool=solo` + PostgreSQL 16 + Redis 7.4 + Next.js production server) passed 4/4 (`m1.spec.ts` 2/2 + `m2.spec.ts` 2/2 covering strict template download, invalid CSV 422 error report + CSV download + zero rows persisted + disabled dashboard, valid CSV live Celery scoring to completed dashboard, terminal polling stop verification, queued >60s delay notice, `failed` retry with `409 MODEL_VERSION_MISMATCH`, and manager read-only view); desktop (`1440x900`) and mobile (`390x844`) screenshots inspected with zero horizontal overflow, zero page errors, zero 5xx responses, and zero authenticated console errors. Full repo checks (`python scripts/run.py lint`, `ml-test` 57 passed, `web-test` 5 passed, `api-test` 34 passed against PostgreSQL 16 + Redis 7.4) all exited `0`.
+Skills and tools used (and whether each was actually active): `impeccable` (`operate.md` / `craft-floor.md`), `vercel-agent-skills` (`web-design-guidelines`), and Playwright CLI/E2E (`@playwright/test` installed locally; skill docs loaded manually from `.agent-tooling/sources/`); Context7 not active in this session.
+Skipped or deferred: M3 campaign backend (`P11`) and campaign frontend (`P12`), plus `scripts/run.py up/down` hardening (`P13`).
+Latest migration: `0001_baseline`.
+Open questions or spec conflicts: None new in P10.
 
 ### 2026-11-18, P9
 Built: Celery worker and batch reconciliation pipeline (`apps/api/app/workers/{celery_app,tasks,reconciliation}.py`, `scripts/reconcile_batches.py`), worker/reconciliation integration tests (`apps/api/tests/test_workers_reconciliation.py`), and recorded observed Windows batch-scoring timing in `README.md`.

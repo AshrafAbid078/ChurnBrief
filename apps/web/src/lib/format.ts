@@ -1,4 +1,4 @@
-import { RISK_TIER_LABELS } from "./labels";
+import { BATCH_STATUS_LABELS, RISK_TIER_LABELS } from "./labels";
 
 export type RiskTier = "high" | "medium" | "low";
 
@@ -146,6 +146,64 @@ export function getRiskTierStyle(tier: RiskTier | null | undefined): {
       return {
         label: "Unscored",
         className: "border-[#cbd5e1] bg-[#f1f5f9] text-[#334155]",
+      };
+  }
+}
+
+export function formatFileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) {
+    return "0 B";
+  }
+  if (bytes < 1024) {
+    return `${bytes} B`;
+  }
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+export function getBatchStatusStyle(status: string): {
+  label: string;
+  className: string;
+  dotClassName: string;
+} {
+  switch (status) {
+    case "completed":
+      return {
+        label: BATCH_STATUS_LABELS.completed,
+        className: "border-[#86efac] bg-[#f0fdf4] text-[#166534]",
+        dotClassName: "bg-[#15803d]",
+      };
+    case "scoring":
+      return {
+        label: BATCH_STATUS_LABELS.scoring,
+        className: "border-[#93c5fd] bg-[#eff6ff] text-[#1e40af]",
+        dotClassName: "bg-[#1d4ed8]",
+      };
+    case "queued":
+      return {
+        label: BATCH_STATUS_LABELS.queued,
+        className: "border-[#fcd34d] bg-[#fffbeb] text-[#92400e]",
+        dotClassName: "bg-[#d97706]",
+      };
+    case "failed":
+      return {
+        label: BATCH_STATUS_LABELS.failed,
+        className: "border-[#fca5a5] bg-[#fef2f2] text-[#991b1b]",
+        dotClassName: "bg-[#b91c1c]",
+      };
+    case "validation_failed":
+      return {
+        label: BATCH_STATUS_LABELS.validation_failed,
+        className: "border-[#fda4af] bg-[#fff1f2] text-[#9f1239]",
+        dotClassName: "bg-[#be123c]",
+      };
+    default:
+      return {
+        label: status,
+        className: "border-[#cbd5e1] bg-[#f1f5f9] text-[#334155]",
+        dotClassName: "bg-[#64748b]",
       };
   }
 }

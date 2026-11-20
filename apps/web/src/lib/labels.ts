@@ -59,3 +59,25 @@ export const ROLE_LABELS = {
   analyst: "Analyst",
   manager: "Manager",
 } as const;
+
+export const BATCH_STATUS_LABELS = {
+  completed: "Completed",
+  scoring: "Scoring",
+  queued: "Queued",
+  failed: "Failed",
+  validation_failed: "Validation failed",
+} as const;
+
+export const BATCH_UI_LABELS = {
+  uploadLimitsHint:
+    "Strict Telco CSV template only (.csv, up to 20 MB and 50,000 rows). Any validation error rejects the entire file with zero customer rows persisted.",
+  managerReadOnlyNotice:
+    "Manager accounts have read-only access to uploaded batch status and completed dashboards. Uploading CSV batches, viewing row validation reports, and retrying failed jobs require an Analyst account.",
+  queuedDelayNotice:
+    "This batch has been queued for over 60 seconds. Background reconciliation scans every 60 seconds; verify the Celery worker and Redis are running if scoring does not start.",
+  brokerDelayFallback:
+    "Batch saved and queued. Background scoring dispatch is delayed and will be retried automatically by reconciliation.",
+  dashboardDisabledHint: "Dashboard is available only after scoring completes.",
+  pollingActive: "Polling status every 2.5s",
+  noCustomersPersisted: "Zero customer rows were persisted from this invalid upload.",
+} as const;

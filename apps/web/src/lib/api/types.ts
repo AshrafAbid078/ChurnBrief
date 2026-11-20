@@ -7,6 +7,11 @@ export type LoginRequest = components["schemas"]["LoginRequest"];
 export type BatchItemResponse = components["schemas"]["BatchItemResponse"];
 export type BatchListResponse = components["schemas"]["BatchListResponse"];
 export type BatchSummaryResponse = components["schemas"]["BatchSummaryResponse"];
+export type BatchUploadResponse = components["schemas"]["BatchUploadResponse"];
+export type BatchErrorReportResponse =
+  components["schemas"]["BatchErrorReportResponse"];
+export type ValidationErrorItemSchema =
+  components["schemas"]["ValidationErrorItemSchema"];
 export type HistogramBin = components["schemas"]["HistogramBin"];
 export type ContractExposureItem =
   components["schemas"]["ContractExposureItem"];
@@ -40,6 +45,26 @@ export interface CustomerQueryParams {
   sort?: CustomerSortOption;
   page?: number;
   page_size?: number;
+}
+
+export type BatchStatus =
+  | "validation_failed"
+  | "queued"
+  | "scoring"
+  | "completed"
+  | "failed";
+
+export interface UploadValidationErrorDetails {
+  batch_id?: string;
+  row_count?: number;
+  error_count?: number;
+  errors?: ValidationErrorItemSchema[];
+}
+
+export interface UploadProgressEvent {
+  loaded: number;
+  total: number;
+  percent: number;
 }
 
 export interface ApiErrorEnvelope {

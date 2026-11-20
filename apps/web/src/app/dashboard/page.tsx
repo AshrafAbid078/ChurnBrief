@@ -13,14 +13,14 @@ import {
   StatePanel,
   formatApiErrorMessage,
 } from "@/components/ui/States";
-import { useBatches, useBatchSummary, useCurrentUser } from "@/lib/api/queries";
+import { isBatchActive, useBatches, useBatchSummary, useCurrentUser } from "@/lib/api/queries";
 import {
   formatCurrency,
   formatDate,
   formatInteger,
   formatProbability,
 } from "@/lib/format";
-import { EVIDENCE_LABELS, EXPOSURE_LABELS } from "@/lib/labels";
+import { BATCH_UI_LABELS, EVIDENCE_LABELS, EXPOSURE_LABELS } from "@/lib/labels";
 
 function DashboardContent() {
   const router = useRouter();
@@ -28,7 +28,9 @@ function DashboardContent() {
   const requestedBatchId = searchParams.get("batch_id");
 
   const userQuery = useCurrentUser(true);
-  const batchesQuery = useBatches(1, 50, userQuery.isSuccess);
+  const batchesQuery = useBatches(1, 50, userQuery.isSuccess, {
+    pollActive: Boolean(requestedBatchId),
+  });
   const batches = batchesQuery.data?.items ?? [];
 
   const selectedBatch =
@@ -38,6 +40,7 @@ function DashboardContent() {
     null;
 
   const isCompleted = selectedBatch?.status === "completed";
+  const isAnalyst = userQuery.data?.role === "analyst";
   const summaryQuery = useBatchSummary(isCompleted ? selectedBatch.id : null);
 
   function handleBatchChange(nextBatchId: string) {
@@ -68,12 +71,23 @@ function DashboardContent() {
                 </option>
               ))}
             </select>
-            <Link
-              href={`/customers?batch_id=${selectedBatch.id}`}
-              className="inline-flex h-11 items-center rounded-[6px] bg-[var(--accent-primary)] px-3 text-sm font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
-            >
-              Explore customers
-            </Link>
+            {isCompleted ? (
+              <Link
+                href={`/customers?batch_id=${selectedBatch.id}`}
+                className="inline-flex h-11 items-center rounded-[6px] bg-[var(--accent-primary)] px-3 text-sm font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
+              >
+                Explore customers
+              </Link>
+            ) : (
+              <button
+                type="button"
+                disabled
+                title={BATCH_UI_LABELS.dashboardDisabledHint}
+                className="inline-flex h-11 cursor-not-allowed items-center rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-chrome)] px-3 text-sm font-medium text-[var(--ink-muted)] opacity-70"
+              >
+                Explore customers
+              </button>
+            )}
           </div>
         ) : undefined
       }
@@ -99,14 +113,28 @@ function DashboardContent() {
         <StatePanel
           variant="empty"
           title="No customer batches available yet"
-          description="Run python scripts/run.py load-demo to ingest and score the initial 7,043 classic Telco customer snapshot, or upload a CSV batch once Milestone 2 upload controls are active."
+          description={
+            isAnalyst
+              ? "Upload a strict Telco CSV snapshot on the Batches page to score customers, or run python scripts/run.py load-demo for the initial 7,043-customer benchmark snapshot."
+              : "No scored customer batches are available yet. Ask an Analyst to upload a Telco CSV snapshot on the Batches page."
+          }
           action={
-            <Link
-              href="/model"
-              className="inline-flex h-9 items-center rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
-            >
-              Inspect active model
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              {isAnalyst && (
+                <Link
+                  href="/batches"
+                  className="inline-flex h-11 items-center rounded-[6px] bg-[var(--accent-primary)] px-3.5 text-sm font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
+                >
+                  Upload CSV batch
+                </Link>
+              )}
+              <Link
+                href="/model"
+                className="inline-flex h-11 items-center rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-sm font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
+              >
+                Inspect active model
+              </Link>
+            </div>
           }
         />
       ) : !isCompleted ? (
@@ -115,9 +143,19 @@ function DashboardContent() {
           title={`Batch "${selectedBatch.filename}" is ${selectedBatch.status}`}
           description={
             selectedBatch.error_message ??
-            "Dashboard summary metrics are available once batch scoring finishes."
+            (isBatchActive(selectedBatch.status)
+              ? `${BATCH_UI_LABELS.dashboardDisabledHint} Progress is polling automatically.`
+              : BATCH_UI_LABELS.dashboardDisabledHint)
           }
           onRetry={() => void batchesQuery.refetch()}
+          action={
+            <Link
+              href="/batches"
+              className="inline-flex h-11 items-center rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-sm font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
+            >
+              View batch status
+            </Link>
+          }
         />
       ) : summaryQuery.isLoading ? (
         <div className="space-y-6">

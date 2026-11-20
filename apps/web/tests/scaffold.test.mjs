@@ -26,7 +26,9 @@ test("ChurnBrief web scaffold directories and M1 pages exist", () => {
     "src/components/charts/CalibrationCurveChart.tsx",
     "src/components/charts/GlobalShapChart.tsx",
     "src/components/tables",
+    "src/components/tables/BatchErrorReportPanel.tsx",
     "src/components/forms",
+    "src/components/forms/BatchUploadPanel.tsx",
     "src/lib/labels.ts",
     "src/lib/format.ts",
     "src/lib/api/schema.d.ts",
@@ -73,4 +75,28 @@ test("Client bundle files never reference localStorage for auth tokens or defaul
   );
   assert.equal(clientSource.includes("localStorage"), false);
   assert.equal(loginSource.includes("change-me-"), false);
+});
+
+test("Batch upload client, polling hooks, and status labels meet M2 contract", () => {
+  const labelsSource = fs.readFileSync(
+    path.join(webRoot, "src/lib/labels.ts"),
+    "utf8"
+  );
+  const clientSource = fs.readFileSync(
+    path.join(webRoot, "src/lib/api/client.ts"),
+    "utf8"
+  );
+  const queriesSource = fs.readFileSync(
+    path.join(webRoot, "src/lib/api/queries.ts"),
+    "utf8"
+  );
+  assert.match(labelsSource, /BATCH_STATUS_LABELS/);
+  assert.match(labelsSource, /validation_failed/);
+  assert.match(clientSource, /X-CSRF-Token/);
+  assert.match(clientSource, /\/api\/v1\/batches\/template/);
+  assert.match(clientSource, /\/errors\?format=csv/);
+  assert.match(clientSource, /\/retry/);
+  assert.match(queriesSource, /BATCH_POLL_INTERVAL_MS/);
+  assert.match(queriesSource, /isBatchActive/);
+  assert.match(queriesSource, /refetchInterval/);
 });
