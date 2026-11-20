@@ -385,6 +385,492 @@
         }
       }
     },
+    "/api/v1/actions": {
+      "get": {
+        "tags": [
+          "actions"
+        ],
+        "summary": "Get Actions",
+        "description": "List active placeholder actions from the action catalog.",
+        "operationId": "get_actions_api_v1_actions_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionCatalogListResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "actions"
+        ],
+        "summary": "Post Action",
+        "description": "Create a new placeholder action in the catalog (analyst only).",
+        "operationId": "post_action_api_v1_actions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActionCatalogCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionCatalogItemResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns": {
+      "get": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Get Campaigns",
+        "description": "List retention campaigns with pagination and optional batch/status filters.",
+        "operationId": "get_campaigns_api_v1_campaigns_get",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 25,
+              "title": "Page Size"
+            }
+          },
+          {
+            "name": "batch_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "draft",
+                    "previewed",
+                    "approved",
+                    "archived"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Post Campaign",
+        "description": "Create a draft campaign with campaign-owned action snapshots (analyst only).",
+        "operationId": "post_campaign_api_v1_campaigns_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignWriteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignDetailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}": {
+      "get": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Get Campaign",
+        "description": "Return full campaign assumptions, actions, preview totals, and frozen assignments.",
+        "operationId": "get_campaign_api_v1_campaigns__campaign_id__get",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignDetailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Put Campaign",
+        "description": "Edit a draft/previewed campaign, incrementing revision and clearing preview snapshot.",
+        "operationId": "put_campaign_api_v1_campaigns__campaign_id__put",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignWriteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignDetailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/preview": {
+      "post": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Post Campaign Preview",
+        "description": "Run deterministic greedy selection and freeze preview assignments.",
+        "operationId": "post_campaign_preview_api_v1_campaigns__campaign_id__preview_post",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignDetailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/approve": {
+      "post": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Post Campaign Approve",
+        "description": "Atomically approve a previewed campaign under row lock (manager only).",
+        "operationId": "post_campaign_approve_api_v1_campaigns__campaign_id__approve_post",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/CampaignApproveRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignDetailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/archive": {
+      "post": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Post Campaign Archive",
+        "description": "Archive an approved campaign (analyst or manager).",
+        "operationId": "post_campaign_archive_api_v1_campaigns__campaign_id__archive_post",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignDetailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/export": {
+      "get": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Get Campaign Export",
+        "description": "Export frozen approved assignments with assumptions metadata and formula escaping.",
+        "operationId": "get_campaign_export_api_v1_campaigns__campaign_id__export_get",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "text/csv": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/customers": {
       "get": {
         "tags": [
@@ -681,6 +1167,127 @@
   },
   "components": {
     "schemas": {
+      "ActionCatalogCreateRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "default_cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Default Cost"
+          },
+          "default_save_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Default Save Rate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "default_cost",
+          "default_save_rate"
+        ],
+        "title": "ActionCatalogCreateRequest",
+        "description": "Payload to add a placeholder action to the catalog (analyst only)."
+      },
+      "ActionCatalogItemResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "default_cost": {
+            "type": "number",
+            "title": "Default Cost"
+          },
+          "default_save_rate": {
+            "type": "number",
+            "title": "Default Save Rate"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "evidence_label": {
+            "type": "string",
+            "title": "Evidence Label",
+            "default": "Assumed, not measured"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "default_cost",
+          "default_save_rate",
+          "is_active"
+        ],
+        "title": "ActionCatalogItemResponse",
+        "description": "Catalog action entry (Assumed, not measured)."
+      },
+      "ActionCatalogListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ActionCatalogItemResponse"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "ActionCatalogListResponse",
+        "description": "List of active catalog actions."
+      },
       "BatchAppearanceItem": {
         "properties": {
           "customer_id": {
@@ -1227,6 +1834,916 @@
           "file"
         ],
         "title": "Body_upload_batch_api_v1_batches_post"
+      },
+      "CampaignActionInput": {
+        "properties": {
+          "catalog_action_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Catalog Action Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "cost_per_customer": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Per Customer"
+          },
+          "assumed_save_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assumed Save Rate"
+          },
+          "eligibility": {
+            "items": {
+              "$ref": "#/components/schemas/EligibilityRuleSchema"
+            },
+            "type": "array",
+            "title": "Eligibility"
+          },
+          "max_customers": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Customers"
+          }
+        },
+        "type": "object",
+        "title": "CampaignActionInput",
+        "description": "Campaign-owned action snapshot input (optionally initialized from catalog)."
+      },
+      "CampaignActionResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "catalog_action_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Catalog Action Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "cost_per_customer": {
+            "type": "number",
+            "title": "Cost Per Customer"
+          },
+          "assumed_save_rate": {
+            "type": "number",
+            "title": "Assumed Save Rate"
+          },
+          "eligibility": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Eligibility"
+          },
+          "max_customers": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Customers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "catalog_action_id",
+          "name",
+          "cost_per_customer",
+          "assumed_save_rate",
+          "eligibility",
+          "max_customers"
+        ],
+        "title": "CampaignActionResponse",
+        "description": "Campaign-owned action snapshot."
+      },
+      "CampaignActionSummaryItem": {
+        "properties": {
+          "campaign_action_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Campaign Action Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "targeted_customers": {
+            "type": "integer",
+            "title": "Targeted Customers"
+          },
+          "total_cost": {
+            "type": "number",
+            "title": "Total Cost"
+          },
+          "expected_net_gain": {
+            "type": "number",
+            "title": "Expected Net Gain"
+          },
+          "expected_saved_customers": {
+            "type": "number",
+            "title": "Expected Saved Customers"
+          },
+          "cost_per_customer": {
+            "type": "number",
+            "title": "Cost Per Customer"
+          },
+          "assumed_save_rate": {
+            "type": "number",
+            "title": "Assumed Save Rate"
+          },
+          "max_customers": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Customers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "campaign_action_id",
+          "name",
+          "targeted_customers",
+          "total_cost",
+          "expected_net_gain",
+          "expected_saved_customers",
+          "cost_per_customer",
+          "assumed_save_rate",
+          "max_customers"
+        ],
+        "title": "CampaignActionSummaryItem",
+        "description": "Per-action scenario allocation totals."
+      },
+      "CampaignApproveRequest": {
+        "properties": {
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "preview_input_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Input Hash"
+          }
+        },
+        "type": "object",
+        "title": "CampaignApproveRequest",
+        "description": "Optional optimistic-concurrency check fields on manager approval."
+      },
+      "CampaignAssignmentResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "selection_run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Selection Run Id"
+          },
+          "customer_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Customer Id"
+          },
+          "customer_external_id": {
+            "type": "string",
+            "title": "Customer External Id"
+          },
+          "campaign_action_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Campaign Action Id"
+          },
+          "action_name": {
+            "type": "string",
+            "title": "Action Name"
+          },
+          "probability": {
+            "type": "number",
+            "title": "Probability"
+          },
+          "assumed_save_rate": {
+            "type": "number",
+            "title": "Assumed Save Rate"
+          },
+          "customer_value": {
+            "type": "number",
+            "title": "Customer Value"
+          },
+          "expected_gain": {
+            "type": "number",
+            "title": "Expected Gain"
+          },
+          "cost": {
+            "type": "number",
+            "title": "Cost"
+          },
+          "rank": {
+            "type": "integer",
+            "title": "Rank"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "selection_run_id",
+          "customer_id",
+          "customer_external_id",
+          "campaign_action_id",
+          "action_name",
+          "probability",
+          "assumed_save_rate",
+          "customer_value",
+          "expected_gain",
+          "cost",
+          "rank"
+        ],
+        "title": "CampaignAssignmentResponse",
+        "description": "Frozen assignment row from the latest preview or approved snapshot."
+      },
+      "CampaignDetailResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "batch_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Batch Id"
+          },
+          "batch_filename": {
+            "type": "string",
+            "title": "Batch Filename"
+          },
+          "model_version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Version Id"
+          },
+          "model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Version"
+          },
+          "created_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Created By"
+          },
+          "created_by_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Email"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By"
+          },
+          "approved_by_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By Email"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "previewed",
+              "approved",
+              "archived"
+            ],
+            "title": "Status"
+          },
+          "budget": {
+            "type": "number",
+            "title": "Budget"
+          },
+          "margin": {
+            "type": "number",
+            "title": "Margin"
+          },
+          "horizon_months": {
+            "type": "integer",
+            "title": "Horizon Months"
+          },
+          "min_probability": {
+            "type": "number",
+            "title": "Min Probability"
+          },
+          "assumptions_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assumptions Note"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "preview_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Revision"
+          },
+          "preview_input_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Input Hash"
+          },
+          "selection_run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selection Run Id"
+          },
+          "approved_input_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved Input Hash"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "archived_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/CampaignActionResponse"
+            },
+            "type": "array",
+            "title": "Actions"
+          },
+          "preview_totals": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CampaignPreviewTotalsResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assignments": {
+            "items": {
+              "$ref": "#/components/schemas/CampaignAssignmentResponse"
+            },
+            "type": "array",
+            "title": "Assignments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "batch_id",
+          "batch_filename",
+          "model_version_id",
+          "model_version",
+          "created_by",
+          "created_by_email",
+          "approved_by",
+          "approved_by_email",
+          "status",
+          "budget",
+          "margin",
+          "horizon_months",
+          "min_probability",
+          "assumptions_note",
+          "revision",
+          "preview_revision",
+          "preview_input_hash",
+          "selection_run_id",
+          "approved_input_hash",
+          "created_at",
+          "approved_at",
+          "archived_at",
+          "actions",
+          "preview_totals",
+          "assignments"
+        ],
+        "title": "CampaignDetailResponse",
+        "description": "Full campaign record including assumptions, actions, preview totals, and assignments."
+      },
+      "CampaignListItemResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "batch_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Batch Id"
+          },
+          "batch_filename": {
+            "type": "string",
+            "title": "Batch Filename"
+          },
+          "model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Version"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "previewed",
+              "approved",
+              "archived"
+            ],
+            "title": "Status"
+          },
+          "budget": {
+            "type": "number",
+            "title": "Budget"
+          },
+          "margin": {
+            "type": "number",
+            "title": "Margin"
+          },
+          "horizon_months": {
+            "type": "integer",
+            "title": "Horizon Months"
+          },
+          "min_probability": {
+            "type": "number",
+            "title": "Min Probability"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "preview_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Revision"
+          },
+          "targeted_customers": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Targeted Customers"
+          },
+          "total_cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Cost"
+          },
+          "expected_net_gain": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Net Gain"
+          },
+          "expected_saved_customers": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Saved Customers"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "archived_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "batch_id",
+          "batch_filename",
+          "model_version",
+          "status",
+          "budget",
+          "margin",
+          "horizon_months",
+          "min_probability",
+          "revision",
+          "preview_revision",
+          "targeted_customers",
+          "total_cost",
+          "expected_net_gain",
+          "expected_saved_customers",
+          "created_at",
+          "approved_at",
+          "archived_at"
+        ],
+        "title": "CampaignListItemResponse",
+        "description": "Summary row for GET /campaigns."
+      },
+      "CampaignListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CampaignListItemResponse"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "title": "CampaignListResponse",
+        "description": "Paginated list of campaigns."
+      },
+      "CampaignPreviewTotalsResponse": {
+        "properties": {
+          "targeted_customers": {
+            "type": "integer",
+            "title": "Targeted Customers"
+          },
+          "total_cost": {
+            "type": "number",
+            "title": "Total Cost"
+          },
+          "remaining_budget": {
+            "type": "number",
+            "title": "Remaining Budget"
+          },
+          "expected_net_gain": {
+            "type": "number",
+            "title": "Expected Net Gain"
+          },
+          "expected_saved_customers": {
+            "type": "number",
+            "title": "Expected Saved Customers"
+          },
+          "by_action": {
+            "items": {
+              "$ref": "#/components/schemas/CampaignActionSummaryItem"
+            },
+            "type": "array",
+            "title": "By Action"
+          },
+          "zero_result_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zero Result Reason"
+          },
+          "evidence_label": {
+            "type": "string",
+            "title": "Evidence Label",
+            "default": "Calculated scenario"
+          }
+        },
+        "type": "object",
+        "required": [
+          "targeted_customers",
+          "total_cost",
+          "remaining_budget",
+          "expected_net_gain",
+          "expected_saved_customers",
+          "by_action"
+        ],
+        "title": "CampaignPreviewTotalsResponse",
+        "description": "Calculated scenario totals recomputed from frozen stored assignments."
+      },
+      "CampaignWriteRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "batch_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Batch Id"
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Budget"
+          },
+          "margin": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Margin",
+            "default": "0.300"
+          },
+          "horizon_months": {
+            "type": "integer",
+            "maximum": 120.0,
+            "minimum": 1.0,
+            "title": "Horizon Months",
+            "default": 12
+          },
+          "min_probability": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Min Probability",
+            "default": "0.000"
+          },
+          "assumptions_note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assumptions Note"
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/CampaignActionInput"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Actions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "batch_id",
+          "budget",
+          "actions"
+        ],
+        "title": "CampaignWriteRequest",
+        "description": "Create or edit campaign payload (analyst only)."
       },
       "ContractExposureItem": {
         "properties": {
@@ -1821,6 +3338,37 @@
         ],
         "title": "CustomerProfileResponse",
         "description": "Full customer attributes, prediction summary, and appearances across uploaded batches."
+      },
+      "EligibilityRuleSchema": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "op": {
+            "type": "string",
+            "enum": [
+              "eq",
+              "neq",
+              "in",
+              "gte",
+              "lte",
+              "between"
+            ],
+            "title": "Op"
+          },
+          "value": {
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "op",
+          "value"
+        ],
+        "title": "EligibilityRuleSchema",
+        "description": "Single whitelisted eligibility condition."
       },
       "HTTPValidationError": {
         "properties": {

@@ -4,7 +4,7 @@ This file documents how ChurnBrief is implemented and how its features work in c
 
 **Update this file at the end of every build prompt** (Implementation status, Feature map, Agent handoff). If code and this file disagree, fix whichever is wrong and say so in the handoff.
 
-> **Current status:** P10 (M2 frontend uploads, polling, validation error reports, and retry UI) verified and complete; Milestone 2 is complete. P11 (M3 campaign backend) is next. Last updated 2026-11-20.
+> **Current status:** P11 (M3 campaign backend: action catalog, eligibility evaluator, Decimal greedy optimizer, transactional preview, locked approval, archive, and formula-escaped export) verified and complete. P12 (M3 campaign frontend) is next. Last updated 2026-11-20.
 
 ## Read order and source of truth
 
@@ -32,7 +32,7 @@ Mark a row `Done` only when its "Done when" commands in `build-prompt.md` pass.
 | P8 | M2 | Upload and batch creation | Done |
 | P9 | M2 | Celery worker, reconciliation | Done |
 | P10 | M2 | Frontend: uploads | Done |
-| P11 | M3 | Campaign backend | Not started |
+| P11 | M3 | Campaign backend | Done |
 | P12 | M3 | Campaign frontend | Not started |
 | P13 | M3 | Hardening, benchmark, v1.0.0 | Not started |
 
@@ -121,6 +121,10 @@ churnbrief/
 - Data scoping: every customer, prediction and campaign query is filtered by an explicit `batch_id` (or the campaign's batch). Never return rows across batches unless the endpoint is the "appearances across uploaded batches" lookup.
 
 ## Feature map
+
+### Available after P11
+
+- **M3 Campaign Backend (`apps/api/app/modules/campaigns/`, `apps/api/app/modules/__init__.py`):** Action catalog endpoints (`GET/POST /api/v1/actions`) and full campaign lifecycle endpoints (`POST/GET /api/v1/campaigns`, `GET/PUT /api/v1/campaigns/{id}`, `POST /preview`, `POST /approve`, `POST /archive`, `GET /export`) registered in `ALL_ROUTERS` with regenerated OpenAPI `openapi.json` and `schema.d.ts`. Pure-Python whitelisted eligibility validator/evaluator (`eligibility.py`: 19 Telco fields + `probability`, 6 typed operators `eq|neq|in|gte|lte|between`, zero dynamic SQL), pure-function `Decimal` greedy optimizer (`optimizer.py`: exact `Fraction` `gain/cost` sort, zero-cost actions first, unrounded gain tie-break, `continue` never `break` on budget skip, `ROUND_HALF_UP` cent quantization, totals recomputed from frozen stored rows, zero-result reasons), canonical SHA-256 input hashing (campaign inputs, actions without IDs, batch ID, pinned model version), transactional edit invalidation (`revision++`, preview cleared, assignments deleted), `SELECT ... FOR UPDATE` manager approval with stale/hash/assignment/totals verification and concurrency safety, approved immutability, archive (`approved -> archived` only), and formula-escaped CSV export with explicit `Assumed, not measured` metadata. Verified in `apps/api/tests/test_campaigns_unit.py` (including Hypothesis property tests) and `apps/api/tests/test_campaigns_api.py`.
 
 ### Available after P10
 
@@ -296,6 +300,15 @@ Skipped or deferred: ...
 Latest migration: <revision or none>
 Open questions or spec conflicts: ...
 ```
+
+### 2026-11-20, P11
+Built: M3 campaign backend (`apps/api/app/modules/campaigns/{eligibility,optimizer,schemas,service,router}.py`, registered `actions_router` and `campaigns_router` in `apps/api/app/modules/__init__.py`), regenerated OpenAPI schema & TypeScript client (`apps/web/src/lib/api/{openapi.json,schema.d.ts}`), and added unit/Hypothesis + live PostgreSQL/Redis integration tests (`apps/api/tests/{test_campaigns_unit,test_campaigns_api}.py`).
+Commands run and results: TDD red phase failed collection with `ModuleNotFoundError: No module named 'app.modules.campaigns.eligibility'`. After implementation and differential review refinements, `python scripts/run.py gen-client`, `python scripts/run.py lint` (Ruff + ESLint + TypeScript typecheck), `python scripts/run.py ml-test` (57 passed), `python scripts/run.py web-test` (5 passed), and `python scripts/run.py api-test` (55 passed against PostgreSQL 16 + Redis 7.4, including 17 unit/Hypothesis property tests and 4 campaign API integration/concurrency/CSV-injection tests) all exited `0`.
+Differential review notes (P11): Reviewed approval locking, concurrency races, edit invalidation, catalog snapshot isolation, eligibility validation, RBAC/CSRF, and CSV export escaping (`differential-review` skill loaded from `.agent-tooling/sources/`). Verified: (1) `update_campaign`, `preview_campaign`, `approve_campaign`, and `archive_campaign` all lock the `campaigns` row with `SELECT ... FOR UPDATE`, eliminating simultaneous double-approve and edit-vs-approve TOCTOU races (verified by concurrent `ThreadPoolExecutor` test yielding `[200, 409]` and exactly 1 `campaign.approve` audit row); (2) `approve_campaign` re-verifies `status == 'previewed'`, `preview_revision == revision`, optional optimistic-lock fields, completed batch + authoritative prediction count, recomputed SHA-256 `canonical_input_hash`, `selection_run_id`/batch/action ownership of every frozen assignment, budget ceiling, and exact recomputed `Decimal` totals (`targeted_customers`, `total_cost`, `expected_net_gain`, `expected_saved_customers`); (3) `CampaignAction` snapshots cost/save rate/eligibility so catalog edits never mutate previewed/approved campaigns or exports; (4) `eligibility.py` strictly whitelists fields, operators, and typed values in Python with zero SQL construction; (5) `GET /campaigns/{id}/export` enforces `status == 'approved'`, logs `campaign.export`, includes explicit `Assumed, not measured` labels, and escapes every cell via `app.core.csv_utils.escape_csv_cell` (tested against `=`, `+`, `@` payloads in campaign name, assumptions note, action name, and customer ID); (6) analyst/manager roles and CSRF/Origin checks are enforced via FastAPI dependencies on all write routes.
+Skills and tools used (and whether each was actually active): `test-driven-development` and `differential-review` (manual instructions loaded from `.agent-tooling/sources/`); Context7 not active in this session.
+Skipped or deferred: M3 campaign frontend (`P12`) and v1.0.0 hardening/benchmark (`P13`).
+Latest migration: `0001_baseline` (campaign tables already created in baseline migration).
+Open questions or spec conflicts: None new in P11.
 
 ### 2026-11-20, P10
 Built: M2 frontend upload and batch monitoring workspace (`apps/web/src/app/batches/page.tsx`, `apps/web/src/components/forms/BatchUploadPanel.tsx`, `apps/web/src/components/tables/BatchErrorReportPanel.tsx`, `apps/web/src/components/ui/{Badges,Icons,States}.tsx`, `apps/web/src/lib/{labels,format}.ts`, `apps/web/src/lib/api/{types,client,queries}.ts`, updated `apps/web/src/app/dashboard/page.tsx` empty/unfinished states, extended `apps/web/tests/scaffold.test.mjs`, and added Playwright E2E suite `apps/web/tests/e2e/m2.spec.ts`).

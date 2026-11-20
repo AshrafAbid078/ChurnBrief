@@ -188,6 +188,158 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Actions
+         * @description List active placeholder actions from the action catalog.
+         */
+        get: operations["get_actions_api_v1_actions_get"];
+        put?: never;
+        /**
+         * Post Action
+         * @description Create a new placeholder action in the catalog (analyst only).
+         */
+        post: operations["post_action_api_v1_actions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Campaigns
+         * @description List retention campaigns with pagination and optional batch/status filters.
+         */
+        get: operations["get_campaigns_api_v1_campaigns_get"];
+        put?: never;
+        /**
+         * Post Campaign
+         * @description Create a draft campaign with campaign-owned action snapshots (analyst only).
+         */
+        post: operations["post_campaign_api_v1_campaigns_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campaigns/{campaign_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Campaign
+         * @description Return full campaign assumptions, actions, preview totals, and frozen assignments.
+         */
+        get: operations["get_campaign_api_v1_campaigns__campaign_id__get"];
+        /**
+         * Put Campaign
+         * @description Edit a draft/previewed campaign, incrementing revision and clearing preview snapshot.
+         */
+        put: operations["put_campaign_api_v1_campaigns__campaign_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campaigns/{campaign_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Campaign Preview
+         * @description Run deterministic greedy selection and freeze preview assignments.
+         */
+        post: operations["post_campaign_preview_api_v1_campaigns__campaign_id__preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campaigns/{campaign_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Campaign Approve
+         * @description Atomically approve a previewed campaign under row lock (manager only).
+         */
+        post: operations["post_campaign_approve_api_v1_campaigns__campaign_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campaigns/{campaign_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Campaign Archive
+         * @description Archive an approved campaign (analyst or manager).
+         */
+        post: operations["post_campaign_archive_api_v1_campaigns__campaign_id__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campaigns/{campaign_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Campaign Export
+         * @description Export frozen approved assignments with assumptions metadata and formula escaping.
+         */
+        get: operations["get_campaign_export_api_v1_campaigns__campaign_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/customers": {
         parameters: {
             query?: never;
@@ -312,6 +464,54 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * ActionCatalogCreateRequest
+         * @description Payload to add a placeholder action to the catalog (analyst only).
+         */
+        ActionCatalogCreateRequest: {
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+            /** Default Cost */
+            default_cost: number | string;
+            /** Default Save Rate */
+            default_save_rate: number | string;
+        };
+        /**
+         * ActionCatalogItemResponse
+         * @description Catalog action entry (Assumed, not measured).
+         */
+        ActionCatalogItemResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string | null;
+            /** Default Cost */
+            default_cost: number;
+            /** Default Save Rate */
+            default_save_rate: number;
+            /** Is Active */
+            is_active: boolean;
+            /**
+             * Evidence Label
+             * @default Assumed, not measured
+             */
+            evidence_label: string;
+        };
+        /**
+         * ActionCatalogListResponse
+         * @description List of active catalog actions.
+         */
+        ActionCatalogListResponse: {
+            /** Items */
+            items: components["schemas"]["ActionCatalogItemResponse"][];
+        };
         /**
          * BatchAppearanceItem
          * @description Matching external_id appearance in an uploaded batch (not a behavioral timeline).
@@ -516,6 +716,331 @@ export interface components {
             file: string;
         };
         /**
+         * CampaignActionInput
+         * @description Campaign-owned action snapshot input (optionally initialized from catalog).
+         */
+        CampaignActionInput: {
+            /** Catalog Action Id */
+            catalog_action_id?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Cost Per Customer */
+            cost_per_customer?: number | string | null;
+            /** Assumed Save Rate */
+            assumed_save_rate?: number | string | null;
+            /** Eligibility */
+            eligibility?: components["schemas"]["EligibilityRuleSchema"][];
+            /** Max Customers */
+            max_customers?: number | null;
+        };
+        /**
+         * CampaignActionResponse
+         * @description Campaign-owned action snapshot.
+         */
+        CampaignActionResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Catalog Action Id */
+            catalog_action_id: string | null;
+            /** Name */
+            name: string;
+            /** Cost Per Customer */
+            cost_per_customer: number;
+            /** Assumed Save Rate */
+            assumed_save_rate: number;
+            /** Eligibility */
+            eligibility: {
+                [key: string]: unknown;
+            }[];
+            /** Max Customers */
+            max_customers: number | null;
+        };
+        /**
+         * CampaignActionSummaryItem
+         * @description Per-action scenario allocation totals.
+         */
+        CampaignActionSummaryItem: {
+            /**
+             * Campaign Action Id
+             * Format: uuid
+             */
+            campaign_action_id: string;
+            /** Name */
+            name: string;
+            /** Targeted Customers */
+            targeted_customers: number;
+            /** Total Cost */
+            total_cost: number;
+            /** Expected Net Gain */
+            expected_net_gain: number;
+            /** Expected Saved Customers */
+            expected_saved_customers: number;
+            /** Cost Per Customer */
+            cost_per_customer: number;
+            /** Assumed Save Rate */
+            assumed_save_rate: number;
+            /** Max Customers */
+            max_customers: number | null;
+        };
+        /**
+         * CampaignApproveRequest
+         * @description Optional optimistic-concurrency check fields on manager approval.
+         */
+        CampaignApproveRequest: {
+            /** Revision */
+            revision?: number | null;
+            /** Preview Input Hash */
+            preview_input_hash?: string | null;
+        };
+        /**
+         * CampaignAssignmentResponse
+         * @description Frozen assignment row from the latest preview or approved snapshot.
+         */
+        CampaignAssignmentResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Selection Run Id
+             * Format: uuid
+             */
+            selection_run_id: string;
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer External Id */
+            customer_external_id: string;
+            /**
+             * Campaign Action Id
+             * Format: uuid
+             */
+            campaign_action_id: string;
+            /** Action Name */
+            action_name: string;
+            /** Probability */
+            probability: number;
+            /** Assumed Save Rate */
+            assumed_save_rate: number;
+            /** Customer Value */
+            customer_value: number;
+            /** Expected Gain */
+            expected_gain: number;
+            /** Cost */
+            cost: number;
+            /** Rank */
+            rank: number;
+        };
+        /**
+         * CampaignDetailResponse
+         * @description Full campaign record including assumptions, actions, preview totals, and assignments.
+         */
+        CampaignDetailResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Batch Id
+             * Format: uuid
+             */
+            batch_id: string;
+            /** Batch Filename */
+            batch_filename: string;
+            /** Model Version Id */
+            model_version_id: string | null;
+            /** Model Version */
+            model_version: string | null;
+            /**
+             * Created By
+             * Format: uuid
+             */
+            created_by: string;
+            /** Created By Email */
+            created_by_email: string | null;
+            /** Approved By */
+            approved_by: string | null;
+            /** Approved By Email */
+            approved_by_email: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "previewed" | "approved" | "archived";
+            /** Budget */
+            budget: number;
+            /** Margin */
+            margin: number;
+            /** Horizon Months */
+            horizon_months: number;
+            /** Min Probability */
+            min_probability: number;
+            /** Assumptions Note */
+            assumptions_note: string | null;
+            /** Revision */
+            revision: number;
+            /** Preview Revision */
+            preview_revision: number | null;
+            /** Preview Input Hash */
+            preview_input_hash: string | null;
+            /** Selection Run Id */
+            selection_run_id: string | null;
+            /** Approved Input Hash */
+            approved_input_hash: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Approved At */
+            approved_at: string | null;
+            /** Archived At */
+            archived_at: string | null;
+            /** Actions */
+            actions: components["schemas"]["CampaignActionResponse"][];
+            preview_totals: components["schemas"]["CampaignPreviewTotalsResponse"] | null;
+            /** Assignments */
+            assignments: components["schemas"]["CampaignAssignmentResponse"][];
+        };
+        /**
+         * CampaignListItemResponse
+         * @description Summary row for GET /campaigns.
+         */
+        CampaignListItemResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Batch Id
+             * Format: uuid
+             */
+            batch_id: string;
+            /** Batch Filename */
+            batch_filename: string;
+            /** Model Version */
+            model_version: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "previewed" | "approved" | "archived";
+            /** Budget */
+            budget: number;
+            /** Margin */
+            margin: number;
+            /** Horizon Months */
+            horizon_months: number;
+            /** Min Probability */
+            min_probability: number;
+            /** Revision */
+            revision: number;
+            /** Preview Revision */
+            preview_revision: number | null;
+            /** Targeted Customers */
+            targeted_customers: number | null;
+            /** Total Cost */
+            total_cost: number | null;
+            /** Expected Net Gain */
+            expected_net_gain: number | null;
+            /** Expected Saved Customers */
+            expected_saved_customers: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Approved At */
+            approved_at: string | null;
+            /** Archived At */
+            archived_at: string | null;
+        };
+        /**
+         * CampaignListResponse
+         * @description Paginated list of campaigns.
+         */
+        CampaignListResponse: {
+            /** Items */
+            items: components["schemas"]["CampaignListItemResponse"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
+        /**
+         * CampaignPreviewTotalsResponse
+         * @description Calculated scenario totals recomputed from frozen stored assignments.
+         */
+        CampaignPreviewTotalsResponse: {
+            /** Targeted Customers */
+            targeted_customers: number;
+            /** Total Cost */
+            total_cost: number;
+            /** Remaining Budget */
+            remaining_budget: number;
+            /** Expected Net Gain */
+            expected_net_gain: number;
+            /** Expected Saved Customers */
+            expected_saved_customers: number;
+            /** By Action */
+            by_action: components["schemas"]["CampaignActionSummaryItem"][];
+            /** Zero Result Reason */
+            zero_result_reason?: string | null;
+            /**
+             * Evidence Label
+             * @default Calculated scenario
+             */
+            evidence_label: string;
+        };
+        /**
+         * CampaignWriteRequest
+         * @description Create or edit campaign payload (analyst only).
+         */
+        CampaignWriteRequest: {
+            /** Name */
+            name: string;
+            /**
+             * Batch Id
+             * Format: uuid
+             */
+            batch_id: string;
+            /** Budget */
+            budget: number | string;
+            /**
+             * Margin
+             * @default 0.300
+             */
+            margin: number | string;
+            /**
+             * Horizon Months
+             * @default 12
+             */
+            horizon_months: number;
+            /**
+             * Min Probability
+             * @default 0.000
+             */
+            min_probability: number | string;
+            /** Assumptions Note */
+            assumptions_note?: string | null;
+            /** Actions */
+            actions: components["schemas"]["CampaignActionInput"][];
+        };
+        /**
          * ContractExposureItem
          * @description Annualized revenue exposure aggregated by contract type.
          */
@@ -715,6 +1240,21 @@ export interface components {
             appearances_label: string;
             /** Appearances Across Batches */
             appearances_across_batches: components["schemas"]["BatchAppearanceItem"][];
+        };
+        /**
+         * EligibilityRuleSchema
+         * @description Single whitelisted eligibility condition.
+         */
+        EligibilityRuleSchema: {
+            /** Field */
+            field: string;
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "eq" | "neq" | "in" | "gte" | "lte" | "between";
+            /** Value */
+            value: unknown;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1176,6 +1716,321 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BatchSummaryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_actions_api_v1_actions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionCatalogListResponse"];
+                };
+            };
+        };
+    };
+    post_action_api_v1_actions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionCatalogCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionCatalogItemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_campaigns_api_v1_campaigns_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                batch_id?: string | null;
+                status?: ("draft" | "previewed" | "approved" | "archived") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_campaign_api_v1_campaigns_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampaignWriteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_campaign_api_v1_campaigns__campaign_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_campaign_api_v1_campaigns__campaign_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampaignWriteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_campaign_preview_api_v1_campaigns__campaign_id__preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_campaign_approve_api_v1_campaigns__campaign_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CampaignApproveRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_campaign_archive_api_v1_campaigns__campaign_id__archive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_campaign_export_api_v1_campaigns__campaign_id__export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "text/csv": unknown;
                 };
             };
             /** @description Validation Error */
