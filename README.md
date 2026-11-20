@@ -2,9 +2,9 @@
 
 AI customer-retention decision platform. It estimates which customers are likely to churn, explains why, and helps plan budget-constrained retention campaigns.
 
-> **Status:** M1 delivers sign-in, the read-only risk dashboard, customer explanations, and model evaluation on the demo batch. CSV uploads and background scoring are scheduled for M2. Campaigns are scheduled for M3.
+> **Status:** v1 includes session sign-in, CSV uploads and background scoring, the risk dashboard and customer explanations, and campaign preview, approval, and CSV export.
 
-## What it is (and is not)
+## What ChurnBrief does
 - **Predicts** churn probability with a calibrated model (Logistic Regression baseline, CatBoost candidate) and explains each score with SHAP.
 - **Plans** retention campaigns under a budget using **assumed** save rates, margins and costs. These are scenario calculations.
 - **Does not** prove that any retention action works. A churn model cannot show that a discount prevents churn. Real effectiveness needs treatment and outcome data from actual interventions.
@@ -19,11 +19,14 @@ AI customer-retention decision platform. It estimates which customers are likely
 
 ## Windows setup
 
-Use PowerShell with Windows Python 3.12, `uv`, Node.js 20, and pnpm. On this PC, use the existing virtual environment to launch the task runner. On other PCs, use the path to a local Python 3.12 interpreter. Install API and ML dependencies into their ChurnBrief environments with `uv` when the scaffold is available.
+Use PowerShell with Python 3.12, `uv`, Node.js 20, and pnpm 12.16.1. Run these commands from the repository root to install from the lockfiles. If needed, set `$churnBriefPython` to the full path of a Python 3.12 interpreter.
 
 ```powershell
-$churnBriefPython = 'F:\portfolio\backend\.venv\Scripts\python.exe'
+$churnBriefPython = 'python'
 & $churnBriefPython --version
+uv sync --project ml --python 3.12 --locked
+uv sync --project apps/api --python 3.12 --locked
+pnpm --dir apps/web install --frozen-lockfile
 ```
 
 Install PostgreSQL 16 using the Windows installer. Start its Windows service and set `$churnBriefPostgresBin` to the installed `bin` directory. The commands below create the local database and its login and prompt for passwords. [PostgreSQL Windows installers](https://www.postgresql.org/download/windows/).
@@ -43,7 +46,7 @@ For local development, extract a Redis 7.4 Windows ZIP from the community port a
 
 In another PowerShell window opened in the same directory, run `.\redis-cli.exe -h 127.0.0.1 ping` and check for `PONG`.
 
-From the project root, copy `.env.example` to `.env` and configure the local addresses.
+From the project root, run `Copy-Item .env.example .env` on the first setup and configure the local addresses.
 
 | Variable | Local value |
 |---|---|
@@ -64,15 +67,17 @@ uv run --project ml --python 3.12 mlflow server --host 127.0.0.1 --port 5000 --b
 
 Check MLflow with `curl.exe -fsS http://127.0.0.1:5000/health`. It should return `OK`.
 
-For batch scoring, run one Celery worker with `--pool=solo` and one separate beat process (`python scripts/reconcile_batches.py` is also available for manual reconciliation). Verified in P9 on Windows (`AMD Ryzen 7 7700 8-Core Processor`, `31.1 GB RAM`, PostgreSQL 16, Redis 7.4.11, CatBoost `v1` bundle): end-to-end 7,043-row classic Telco upload scored cleanly under `--pool=solo` in `2.304 s` worker elapsed time (`3.155 s` HTTP upload-to-completed wall time), and standalone Celery beat recovered and completed an unclaimed stale batch. [Celery platform support](https://docs.celeryq.dev/en/stable/faq.html#does-celery-support-windows).
+## Quick start
 
-## Quick start (after v1 is built)
-1. Download the classic **IBM Telco Customer Churn** CSV from Kaggle (check its license) and place it at `ml/data/raw/WA_Fn-UseC_-Telco-Customer-Churn.csv`. It is git-ignored and never auto-downloaded.
-2. Start the dependencies and configure `.env` as described above.
-3. Run `& $churnBriefPython scripts/run.py bootstrap` from the project root to check the dataset, prepare and promote the model, migrate the database, and seed demo users and placeholder actions.
-4. Run `& $churnBriefPython scripts/run.py up`, then open `http://localhost:3000`. Run `& $churnBriefPython scripts/run.py down` to stop the API, worker, beat, and web processes started by the runner.
+1. Check the dataset license, download the classic IBM Telco Customer Churn CSV, and place it at `ml/data/raw/WA_Fn-UseC_-Telco-Customer-Churn.csv`. The file is git-ignored. [IBM Telco Customer Churn on Kaggle](https://www.kaggle.com/datasets/blastchar/telco-customer-churn).
+2. Start PostgreSQL, Redis, and MLflow and configure `.env` as described above.
+3. Run `& $churnBriefPython scripts/run.py bootstrap` from the repository root to prepare and promote the model, migrate the database, and seed demo users and actions.
+4. Run `& $churnBriefPython scripts/run.py up` and open `http://localhost:3000`. The runner builds Next.js and starts the API, a solo Celery worker, a standalone beat scheduler, and the web app. Logs are in `.pids/`.
+5. Run `& $churnBriefPython scripts/run.py down` to stop those four processes. Manage PostgreSQL, Redis, and MLflow separately.
 
-Demo users (passwords come from `.env`): an **analyst** (uploads, builds campaigns) and a **manager** (approves campaigns).
+Sign in as `analyst@churnbrief.local` to upload a CSV and build campaigns, or `manager@churnbrief.local` to approve campaigns. Set both passwords in `.env`. To populate the demo dashboard before uploading, run `& $churnBriefPython scripts/run.py load-demo` after bootstrap.
+
+For local stack startup, use the same loopback hostname for `WEB_ORIGIN` and `NEXT_PUBLIC_API_URL` so the browser can share the session and CSRF cookies across ports. If startup fails, check `.pids/supervisor.log` and the service log it names. Manual reconciliation is available with `uv run --no-sync --project apps/api python scripts/reconcile_batches.py`.
 
 ## Documentation
 | File | Purpose |
@@ -91,5 +96,26 @@ Predicted (model output), Assumed (editable business inputs), Calculated (predic
 ## Data and privacy
 Use only the public benchmark data in any hosted demo. Do not upload real customer data.
 
+## Performance benchmark
+
+Run from the repository root after bootstrap.
+
+```powershell
+uv run --no-sync --project apps/api python scripts/benchmark.py
+```
+
+Measured on Windows 11 Pro, AMD Ryzen 7 7700 (8 cores, 16 threads), 31.1 GiB RAM, and Python 3.12.10. The CatBoost `v1` bundle scored the classic 7,043-row IBM Telco CSV.
+
+| Operation | Samples | p50 | p95 | Median throughput |
+|---|---:|---:|---:|---:|
+| Calibrated prediction for one customer | 100 | 8.34 ms | 10.00 ms | |
+| Full SHAP explanation for one customer | 100 | 12.91 ms | 15.26 ms | |
+| Batch prediction and top five SHAP factors | 5 full passes | 953.77 ms | 1,109.86 ms | 7,384 rows/s |
+
+The benchmark times the warmed inference functions, including feature preparation. Batch passes use 1,000-row chunks. It excludes HTTP, file validation, Redis, and PostgreSQL work. Separate live uploads took **2.938 s** and **3.422 s** from HTTP submission to completion with 7,043 pinned predictions through FastAPI, Celery, Redis 7.4.11, and PostgreSQL 16.16 on the same machine.
+
 ## Known limitations
-Single static snapshot, random split, about 7k rows, no longitudinal data, no observed treatment effects. P9 verified 7,043-row Windows batch scoring in `2.304 s` worker time (`3.155 s` upload-to-complete) on `AMD Ryzen 7 7700 8-Core Processor` (`31.1 GB RAM`); interactive single-row p50/p95 and full benchmark suite will be added in P13.
+
+- The benchmark dataset is one static snapshot of 7,043 customers. Evaluation uses a random split. Temporal performance, drift, and real retention effects remain unmeasured.
+- Campaign results depend on editable save rates, margins, horizons, and costs. They are calculated scenarios.
+- The local stack uses one solo Celery worker and a separate beat process. ChurnBrief exercises both on Windows. [Celery platform support](https://docs.celeryq.dev/en/stable/faq.html#does-celery-support-windows).

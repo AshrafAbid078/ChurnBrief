@@ -4,7 +4,7 @@ This file documents how ChurnBrief is implemented and how its features work in c
 
 **Update this file at the end of every build prompt** (Implementation status, Feature map, Agent handoff). If code and this file disagree, fix whichever is wrong and say so in the handoff.
 
-> **Current status:** P12 (M3 campaign frontend: list, builder, eligibility editor, preview results, always-visible Assumptions panel, manager approval, archive, export, and 409 conflict handling) verified and complete. P13 (M3 hardening, benchmark, v1.0.0) is next. Last updated 2026-11-20.
+> **Current status:** P0–P13 are complete. The 12 v1 acceptance checks passed in an isolated Windows clone. The `v1.0.0` tag is local. Hosted GitHub Actions verification is pending. Last updated 2026-11-20.
 
 ## Read order and source of truth
 
@@ -34,7 +34,7 @@ Mark a row `Done` only when its "Done when" commands in `build-prompt.md` pass.
 | P10 | M2 | Frontend: uploads | Done |
 | P11 | M3 | Campaign backend | Done |
 | P12 | M3 | Campaign frontend | Done |
-| P13 | M3 | Hardening, benchmark, v1.0.0 | Not started |
+| P13 | M3 | Hardening, benchmark, v1.0.0 | Done |
 
 ## Project layout
 
@@ -122,6 +122,11 @@ churnbrief/
 
 ## Feature map
 
+### Available after P13
+
+- **Windows stack and benchmark:** `scripts/run.py up/down` builds Next.js, starts the API, one solo Celery worker, standalone beat, and Next.js on loopback, and stops the process tree created by `up`. `scripts/local_stack.py` serializes lifecycle commands with checkout-local locks and writes logs in `.pids/`. `scripts/windows_job.py` gives Windows ownership of process-tree cleanup after supervisor exit. `bootstrap` runs the MLflow training subprocess with UTF-8 stdout for redirected PowerShell output. `scripts/benchmark.py` reports hardware, dataset hash, warmed calibrated prediction and full explanation p50/p95, and 1,000-row chunked prediction plus top-five SHAP throughput.
+- **Release hardening and CI:** The batch upload route limits the multipart request stream before parsing and keeps the exact CSV file-size check. Shared CSV exports escape formula/control prefixes and preserve embedded carriage returns. Integration tests cover analyst and manager campaign permissions and CSRF. Playwright verifies the actual approved CSV download, including an escaped field and frozen assignment. Windows CI provisions PostgreSQL 16 and Redis 7 and uses a generated Logistic Regression fixture for M2/M3 browser flows. The classic IBM Telco acceptance run uses the manually supplied file and the trained CatBoost bundle locally.
+
 ### Available after P12
 
 - **M3 Campaign Frontend (`apps/web/src/`):** Full campaign workflow across `/campaigns` (`app/campaigns/page.tsx`: paginated list with status/batch filters and evidence badges), `/campaigns/new` (`app/campaigns/new/page.tsx`: analyst-only campaign builder with catalog quick-add, inline catalog action creation, campaign-owned action snapshots, and typed whitelisted eligibility rule builder via `components/forms/CampaignBuilderForm.tsx` + `lib/campaigns/eligibility.ts`), and `/campaigns/[id]` (`app/campaigns/[id]/page.tsx`: always-visible `AssumptionsPanel`, inline edit with revision invalidation, `CampaignPreviewResults` KPI strip / zero-result explanation / by-action breakdown / searchable paginated frozen assignments table, manager-only `Approve campaign` with optimistic revision + hash payload, `409 Conflict` banner with `Preview again` prompt, immutable `approved` banner, `Export approved CSV` link, and two-step `Archive campaign`). Typed API client/hooks in `lib/api/{types,client,queries}.ts`, status badges in `components/ui/Badges.tsx`, and honesty labels in `lib/labels.ts`. Verified by `apps/web/tests/scaffold.test.mjs` and live Playwright E2E suite `apps/web/tests/e2e/m3.spec.ts` + `m2.spec.ts` + `m1.spec.ts`.
@@ -178,7 +183,7 @@ churnbrief/
 
 - **Scaffold:** FastAPI application factory, shared ML package, Next.js app shell, and the `lint`, `test`, `ml-test`, `api-test`, and `web-test` runner commands. The Windows CI job installs from the lockfiles and runs the scaffold checks.
 
-### Planned for v1
+### v1 API surface
 - **Auth:** `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`.
 - **Batches:** `GET /batches/template`, `POST /batches` (strict CSV), `GET /batches`, `GET /batches/{id}`, `/errors`, `/summary`, `POST /batches/{id}/retry`.
 - **Customers and explanation:** `GET /customers`, `/customers/{id}`, `/customers/{id}/explanation`.
@@ -233,6 +238,8 @@ Run repeatable tasks from PowerShell through the standard-library task runner. O
 `python scripts/run.py <task>` where task is one of `bootstrap`, `up`, `down`, `migrate`, `seed`, `train`, `promote`, `load-demo`, `gen-client`, `lint`, `test`, `ml-test`, `api-test`, `web-test`.
 
 Start PostgreSQL, Redis, and the training-time MLflow process as described in the [README Windows setup](README.md#windows-setup). For the first run, place the Telco CSV at `ml/data/raw/WA_Fn-UseC_-Telco-Customer-Churn.csv`, configure `.env`, and run `python scripts/run.py bootstrap`. Use `python scripts/run.py up` and `python scripts/run.py down` to manage the local API, worker, beat, and web processes.
+
+`up` builds Next.js using the configured local API origin. Supervisor and service logs are under `.pids/`. `down` leaves PostgreSQL, Redis, and MLflow available for separate management. Run `uv run --no-sync --project apps/api python scripts/benchmark.py` from the root after bootstrap.
 
 To run the backend directly from `apps/api` in PowerShell, use the following commands.
 
@@ -304,6 +311,36 @@ Skipped or deferred: ...
 Latest migration: <revision or none>
 Open questions or spec conflicts: ...
 ```
+
+### 2026-11-20, P13
+Built: Supervised `up/down`, UTF-8 MLflow training output on Windows, bounded multipart receive, CSV escaping and CRLF serialization, campaign authorization and CSRF integration coverage, browser approval/download coverage, Windows CI browser smoke, and `scripts/benchmark.py`. Updated the out-of-date README milestone and task-runner instructions. Created the local `v1.0.0` tag on the P13 commit.
+
+Commands run and results: Locked `uv sync` for API and ML and `pnpm install --frozen-lockfile` passed in a fresh local Windows clone using Python 3.12.10 and Node.js 20.20.0. After correcting a Windows MLflow stdout encoding failure, `python scripts/run.py bootstrap` ran all 30 CatBoost search trials, logged four runs to MLflow, wrote and verified the new artifact, migrated to `0001_baseline`, promoted `v1`, and seeded both users and four actions. `python scripts/run.py lint` passed Ruff, ESLint and TypeScript. `python scripts/run.py test` passed 57 ML, 56 API and 6 web tests. Live `pnpm --dir apps/web test:e2e` passed 6/6, and the Windows workflow's dataset-free M2/M3 browser smoke passed 4/4 locally using its generated Logistic Regression fixture. `uv run --no-sync --project apps/api python scripts/benchmark.py` returned p50/p95 of 8.344/10.004 ms for prediction, 12.908/15.259 ms for explanation, and a median 7,384 rows/s for chunked batch inference and top-five SHAP.
+
+Acceptance evidence from the Windows clone:
+
+| # | Evidence |
+|---|---|
+| 1 | `bootstrap`, `up`, browser access and `down` passed. An occupied port was preserved and a repeated `up` started no duplicates. `down` closed both application listeners and stopped worker and beat. |
+| 2 | Live classic upload completed with 7,043 distinct customers and 7,043 predictions attributed to `v1`, verified by PostgreSQL joins. Upload-to-completion took 3.422 s and 2.938 s in two runs. |
+| 3 | `test_batch_summary_kpis_equal_independent_sql_and_tier_boundaries` passed. Browser asserts the annualized revenue exposure label. |
+| 4 | Runtime parity/additivity and read-only API tests verified probability and tier. Playwright checked the customer profile and its 22-feature raw log-odds explanation. |
+| 5 | Batch API tests verified the bounded error report and zero customer rows for malformed CSV. Playwright checked the report and download. |
+| 6 | Campaign optimizer unit and property tests passed budget skip-and-continue and action-capacity fallback. |
+| 7 | Campaign API and browser tests verified analyst preview, analyst approval denial, manager approval and frozen CSV assumptions and assignments. |
+| 8 | Integration tests verified edit invalidation and concurrent approvals returning one 200 and one 409. |
+| 9 | Worker tests verified duplicate delivery, partial scoring recovery, attempt fencing and unique predictions. |
+| 10 | With an isolated Redis broker stopped, the API kept a submitted batch queued. After restart, `scripts/reconcile_batches.py --min-age-seconds 0` reported `stale_queued=1 dispatched=1 dispatch_failures=0`, and the worker completed the same upload with 2/2 predictions. The pinned-version mismatch test passed. |
+| 11 | Session, CSRF, role matrix and upload boundary tests passed. Chromium downloaded a CSV with the formula-leading campaign name escaped and its frozen assignments present. |
+| 12 | Bundle SHA-256 hashes and dataset checksum matched. API `/ready`, the database and worker startup identified `v1`. The second-evaluation guard refused a second evaluation of the completed bundle. |
+
+Skills and tools used (and whether each was actually active): `verification-before-completion` and `differential-review` instructions loaded manually from `.agent-tooling/sources/`. The security review is in `.agent-tooling/p13-security-review.md`. Playwright Test CLI, PostgreSQL 16.16, Redis 7.4.11 and local MLflow were active. Context7 and Playwright MCP were unused.
+
+Skipped or deferred: Publishing the tag and verifying a hosted GitHub Actions run. The workflow's browser smoke ran locally; the final commit and tag stayed local.
+
+Latest migration: `0001_baseline`.
+
+Open questions or spec conflicts: None identified in P13. P13 fixed the gap between the documented `up/down` commands and their previous runner stubs.
 
 ### 2026-11-20, P12
 Built: M3 campaign frontend (`apps/web/src/app/campaigns/{page,new/page,[id]/page}.tsx`, `apps/web/src/components/campaigns/{AssumptionsPanel,CampaignPreviewResults}.tsx`, `apps/web/src/components/forms/CampaignBuilderForm.tsx`, `apps/web/src/lib/campaigns/eligibility.ts`, updated `apps/web/src/lib/{labels,format}.ts`, `apps/web/src/components/ui/Badges.tsx`, `apps/web/src/lib/api/{types,client,queries}.ts`, extended `apps/web/tests/scaffold.test.mjs`, and added Playwright E2E suite `apps/web/tests/e2e/m3.spec.ts`).

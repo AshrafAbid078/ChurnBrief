@@ -25,7 +25,7 @@ jobs:
           enable-cache: true
 
       - name: Set up pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
         with:
           package_json_file: apps/web/package.json
 
@@ -45,10 +45,13 @@ jobs:
       - name: Install Web dependencies
         run: pnpm --dir apps/web install --frozen-lockfile
 
+      - name: Install Playwright Chromium
+        run: pnpm --dir apps/web exec playwright install chromium
+
       - name: Run lint
         run: python scripts/run.py lint
 
-      - name: Run tests with PostgreSQL 16 and Redis 7
+      - name: Run tests and browser smoke with PostgreSQL 16 and Redis 7
         run: |
           $services = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP\churnbrief-services"
           $postgresArchive = Join-Path $services.FullName 'postgres.zip'
@@ -98,12 +101,28 @@ jobs:
             $env:REDIS_URL = 'redis://127.0.0.1:6379/0'
             python scripts/run.py test
             if ($LASTEXITCODE -ne 0) { throw "Tests failed with exit code $LASTEXITCODE" }
+
+            # CI uses a generated model fixture so the manually obtained dataset stays local.
+            $fixtureDir = New-Item -ItemType Directory -Path (Join-Path $services.FullName 'smoke')
+            $env:MODEL_DIR = Join-Path $fixtureDir.FullName 'models'
+            $env:EXPECTED_MODEL_VERSION = 'v-lr'
+            uv --directory apps/api run --no-sync python -c 'import os; from pathlib import Path; from tests.test_ml_runtime import _force_logistic_fixture_bundle; _force_logistic_fixture_bundle(Path(os.environ["MODEL_DIR"]).parent)'
+            if ($LASTEXITCODE -ne 0) { throw 'Creating the browser model fixture failed' }
+
+            try {
+              foreach ($task in @('migrate', 'promote', 'seed', 'up')) {
+                python scripts/run.py $task
+                if ($LASTEXITCODE -ne 0) { throw "Stack task $task failed" }
+              }
+              pnpm --dir apps/web exec playwright test m2.spec.ts m3.spec.ts
+              if ($LASTEXITCODE -ne 0) { throw 'Browser smoke failed' }
+            } finally {
+              python scripts/run.py down
+              if ($LASTEXITCODE -ne 0) { throw 'Stopping the application stack failed' }
+            }
           } finally {
             if ($redisProcess -and !$redisProcess.HasExited) { Stop-Process -InputObject $redisProcess }
             if (Test-Path -LiteralPath (Join-Path $pgData 'postmaster.pid')) {
               & "$pgBin\pg_ctl.exe" -D $pgData -m fast -w stop
             }
           }
-
-      - name: Build web app
-        run: pnpm --dir apps/web build

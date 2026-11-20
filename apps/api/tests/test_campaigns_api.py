@@ -342,6 +342,71 @@ def test_action_catalog_list_create_rbac_and_csrf(campaign_env) -> None:
     assert r_dup.json()["error"]["code"] == "CONFLICT"
 
 
+def test_campaign_routes_require_sessions_roles_and_csrf(campaign_env) -> None:
+    app = campaign_env["app"]
+    ids = campaign_env["ids"]
+    analyst, analyst_headers = _login_client(
+        app, email="analyst@churnbrief.local", password="analyst-pass-123"
+    )
+    manager, manager_headers = _login_client(
+        app, email="manager@churnbrief.local", password="manager-pass-123"
+    )
+    anonymous = TestClient(app)
+    draft = _create_sample_campaign(analyst, analyst_headers, ids)
+    campaigns = "/api/v1/campaigns"
+    campaign = f"{campaigns}/{draft['id']}"
+    payload = {
+        "name": "Authorization fixture",
+        "batch_id": ids["completed_batch_id"],
+        "budget": "50.00",
+        "margin": "0.300",
+        "horizon_months": 12,
+        "min_probability": "0.200",
+        "actions": [{"name": "Call", "cost_per_customer": "0", "assumed_save_rate": "0.2"}],
+    }
+    analyst_routes = (
+        ("POST", "/api/v1/actions", {
+            "name": "Trial", "default_cost": "10.00", "default_save_rate": "0.250"
+        }),
+        ("POST", campaigns, payload),
+        ("PUT", campaign, payload),
+        ("POST", f"{campaign}/preview", None),
+    )
+    for method, route, data in analyst_routes:
+        assert anonymous.request(method, route, json=data).status_code == 401
+        denied = manager.request(method, route, json=data, headers=manager_headers)
+        assert (denied.status_code, denied.json()["error"]["code"]) == (403, "FORBIDDEN")
+        wrong_origin = {**analyst_headers, "Origin": "http://example.test"}
+        denied = analyst.request(method, route, json=data, headers=wrong_origin)
+        assert (denied.status_code, denied.json()["error"]["code"]) == (403, "CSRF_FAILED")
+
+    approve = f"{campaign}/approve"
+    archive = f"{campaign}/archive"
+    export = f"{campaign}/export"
+    for route in ("/api/v1/actions", campaigns, campaign, export):
+        assert anonymous.get(route).status_code == 401
+    assert anonymous.post(approve).status_code == 401
+    assert anonymous.post(archive).status_code == 401
+    for client, headers in ((analyst, analyst_headers), (manager, manager_headers)):
+        for route in ("/api/v1/actions", campaigns, campaign):
+            assert client.get(route).status_code == 200
+        denied = client.post(archive, headers={"Origin": headers["Origin"]})
+        assert (denied.status_code, denied.json()["error"]["code"]) == (403, "CSRF_FAILED")
+        # Both roles pass authorization and get the draft-state conflict.
+        assert client.post(archive, headers=headers).status_code == 409
+
+    assert analyst.post(f"{campaign}/preview", headers=analyst_headers).status_code == 200
+    denied = analyst.post(approve, headers=analyst_headers)
+    assert (denied.status_code, denied.json()["error"]["code"]) == (403, "FORBIDDEN")
+    denied = manager.post(approve, headers={"Origin": manager_headers["Origin"]})
+    assert (denied.status_code, denied.json()["error"]["code"]) == (403, "CSRF_FAILED")
+    assert manager.get(campaign).json()["status"] == "previewed"
+    assert manager.post(approve, headers=manager_headers).status_code == 200
+    for client in (analyst, manager):
+        assert client.get(export).status_code == 200
+    assert analyst.post(archive, headers=analyst_headers).status_code == 200
+
+
 def test_campaign_lifecycle_stale_preview_edit_immutability_and_export(campaign_env) -> None:
     app = campaign_env["app"]
     sf = campaign_env["session_factory"]

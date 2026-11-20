@@ -6,8 +6,8 @@ import csv
 import io
 from collections.abc import Iterable, Sequence
 
-_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
-_STRIPPED_FORMULA_PREFIXES = ("=", "+", "-", "@")
+_FORMULA_PREFIXES = ("=", "+", "-", "@")
+_LEADING_CONTROLS = ("\t", "\r", "\n", "\v", "\f")
 
 
 def escape_csv_cell(value: object) -> str:
@@ -15,10 +15,8 @@ def escape_csv_cell(value: object) -> str:
     if value is None:
         return ""
     text = str(value)
-    if not text:
-        return ""
-    if text.startswith(_FORMULA_PREFIXES) or text.lstrip(" \t\r").startswith(
-        _STRIPPED_FORMULA_PREFIXES
+    if text.startswith(_LEADING_CONTROLS) or text.lstrip(" \t\r\n\v\f\ufeff").startswith(
+        _FORMULA_PREFIXES
     ):
         return f"'{text}"
     return text
@@ -27,7 +25,7 @@ def escape_csv_cell(value: object) -> str:
 def render_csv_rows(headers: Sequence[str], rows: Iterable[Sequence[object]]) -> str:
     """Serialize headers and rows into RFC-4180 CSV with formula escaping."""
     buf = io.StringIO()
-    writer = csv.writer(buf, lineterminator="\n")
+    writer = csv.writer(buf, lineterminator="\r\n")
     writer.writerow([escape_csv_cell(col) for col in headers])
     for row in rows:
         writer.writerow([escape_csv_cell(cell) for cell in row])

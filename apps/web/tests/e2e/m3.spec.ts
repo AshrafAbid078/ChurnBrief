@@ -89,12 +89,14 @@ test.describe("M3 End-to-End Campaign Lifecycle", () => {
     ).toBeVisible();
 
     // 2. Fill basics, assumptions, add eligibility rule, capture builder screenshot, save & preview
-    const campaignName = "P12-E2E-Retention Scenario";
+    const campaignName = `=1+${Date.now()}`;
     await page.getByLabel("Campaign name").fill(campaignName);
     await page.getByLabel("Budget (USD)").fill("1000.00");
     await page.getByLabel("Gross margin (0 to 1)").fill("0.300");
     await page.getByLabel("Horizon (months)").fill("12");
-    await page.getByLabel("Min churn probability (0 to 1)").fill("0.400");
+    await page.getByLabel("Min churn probability (0 to 1)").fill("0.000");
+    await page.getByLabel("Cost / customer ($)").first().fill("0.01");
+    await page.getByLabel(/^Save rate/).first().fill("1.00");
 
     // Add an eligibility rule on Action #1 (defaults to Contract equals Month-to-month)
     await page.getByRole("button", { name: "+ Add eligibility rule" }).first().click();
@@ -211,6 +213,13 @@ test.describe("M3 End-to-End Campaign Lifecycle", () => {
       managerPage.getByRole("region", { name: "Campaign assumptions" })
     ).toBeVisible();
 
+    const missingCsrf = await managerPage.request.post(
+      `${apiBaseUrl}/api/v1/campaigns/${campaignId}/approve`,
+      { headers: { Origin: new URL(managerPage.url()).origin } }
+    );
+    expect(missingCsrf.status()).toBe(403);
+    expect((await missingCsrf.json()).error.code).toBe("CSRF_FAILED");
+
     await managerPage.getByRole("button", { name: "Approve campaign" }).click();
     await expect(
       managerPage.getByText("Approved Snapshot Locked")
@@ -226,13 +235,16 @@ test.describe("M3 End-to-End Campaign Lifecycle", () => {
     const exportHref = await exportLink.getAttribute("href");
     expect(exportHref).toContain(`/api/v1/campaigns/${campaignId}/export`);
 
-    const exportRes = await managerPage.request.get(exportHref!);
-    expect(exportRes.status()).toBe(200);
-    expect(exportRes.headers()["content-type"]).toContain("text/csv");
-    const csvText = await exportRes.text();
+    const [download] = await Promise.all([
+      managerPage.waitForEvent("download"),
+      exportLink.click(),
+    ]);
+    expect(download.suggestedFilename()).toBe(`campaign-${campaignId}-approved.csv`);
+    const csvText = fs.readFileSync(await download.path(), "utf8");
     expect(csvText).toContain("Assumed, not measured");
-    expect(csvText).toContain(campaignName);
+    expect(csvText).toContain(`Campaign Name,'${campaignName},Calculated scenario\r\n`);
     expect(csvText).toContain("customer_external_id");
+    expect(csvText).toMatch(/^1,[^,]+,/m);
 
     if (screenshotDir) {
       await managerPage.screenshot({
@@ -268,6 +280,9 @@ test.describe("M3 End-to-End Campaign Lifecycle", () => {
     // Zero budget with positive-cost action produces explicit budget explanation
     await page.getByLabel("Campaign name").fill("P12-E2E-Zero Budget");
     await page.getByLabel("Budget (USD)").fill("0.00");
+    await page.getByLabel("Min churn probability (0 to 1)").fill("0.000");
+    await page.getByLabel("Cost / customer ($)").first().fill("0.01");
+    await page.getByLabel(/^Save rate/).first().fill("1.00");
     await page.getByRole("button", { name: "Save & run preview" }).click();
     await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]+$/);
     const zeroCampaignId = page.url().split("/").pop()!;

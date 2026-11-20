@@ -25,6 +25,7 @@ from app.ml_runtime.loader import (
 )
 from app.modules import ALL_ROUTERS
 from app.modules.batches.models import ModelVersion
+from app.modules.batches.upload_limit import UploadBodyLimitMiddleware
 
 logger = logging.getLogger("churnbrief.api")
 
@@ -151,6 +152,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     app.state.model_bundle = None
     app.state.model_error = None
 
+    app.add_middleware(UploadBodyLimitMiddleware, max_upload_mb=settings.max_upload_mb)
     app.add_middleware(RequestIDMiddleware)
     app.add_middleware(
         CORSMiddleware,

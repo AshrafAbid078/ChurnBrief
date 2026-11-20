@@ -423,6 +423,17 @@ def test_upload_streamed_size_and_row_caps(
         )
         assert r_big.status_code == 413
         assert r_big.json()["error"]["code"] == "VALIDATION_ERROR"
+        assert "multipart overhead" in r_big.json()["error"]["message"]
+
+        # The outer limit leaves room for multipart headers. A slightly oversized file
+        # reaches the exact file-size check with the existing error details.
+        r_file_limit = client.post(
+            "/api/v1/batches",
+            files={"file": ("file_limit.csv", b"x" * (1024 * 1024 + 1), "text/csv")},
+            headers=headers,
+        )
+        assert r_file_limit.status_code == 413
+        assert r_file_limit.json()["error"]["details"] == {"max_upload_mb": 1}
 
 
 def test_upload_dispatch_failure_leaves_queued_with_delay_notice(upload_env) -> None:
@@ -595,11 +606,18 @@ def test_upload_errors_retry_rbac_and_csrf(upload_env) -> None:
 
 
 def test_csv_formula_escaping_all_triggers() -> None:
-    from app.core.csv_utils import escape_csv_cell
+    from app.core.csv_utils import escape_csv_cell, render_csv_rows
 
-    for sample in ("=SUM(A1)", "+cmd", "-1+1", "@SUM", "\t1+1", "\r1+1", "  =1+1"):
+    for sample in (
+        "=1+1", "+1+1", "-1+1", "@SUM", "\t1+1", "\r1+1", "  =1+1", "\n=1+1", "\ufeff\f=1+1"
+    ):
         escaped = escape_csv_cell(sample)
         assert escaped == f"'{sample}"
+
+    rendered = render_csv_rows(["value", "reason"], [["\r=1+1", "notes\rsecond line"]])
+    assert list(csv.reader(io.StringIO(rendered, newline=""))) == [
+        ["value", "reason"], ["'\r=1+1", "notes\rsecond line"]
+    ]
 
     for safe in ("", None, "customer-123", "Month-to-month", "85.50"):
         expected = "" if safe is None else safe

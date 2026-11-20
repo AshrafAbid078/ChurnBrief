@@ -15,11 +15,6 @@ ML_DIR = ROOT / "ml"
 API_DIR = ROOT / "apps" / "api"
 WEB_DIR = ROOT / "apps" / "web"
 
-UNIMPLEMENTED_TASKS = (
-    "up",
-    "down",
-)
-
 
 def _find_uv() -> str:
     """Locate the uv executable across PATH and common Windows install directories."""
@@ -186,7 +181,10 @@ def task_train(extra_args: list[str] | None = None) -> int:
     cmd = [uv, "run", "--no-sync", "python", "-m", "churnbrief_ml.train"]
     if extra_args:
         cmd.extend(extra_args)
-    return _run(cmd, cwd=ML_DIR)
+    env = _build_env()
+    # MLflow writes Unicode run links even when Windows redirects stdout.
+    env["PYTHONIOENCODING"] = "utf-8"
+    return _run(cmd, cwd=ML_DIR, env=env)
 
 
 def task_migrate(extra_args: list[str] | None = None) -> int:
@@ -313,6 +311,24 @@ def task_gen_client() -> int:
     )
 
 
+def task_up() -> int:
+    """Start the local API, Celery worker and beat, and Next.js."""
+    if os.name != "nt":
+        raise RuntimeError("The local stack runner requires Windows.")
+    from local_stack import up
+
+    return up(_find_uv())
+
+
+def task_down() -> int:
+    """Stop the application processes started by up."""
+    if os.name != "nt":
+        raise RuntimeError("The local stack runner requires Windows.")
+    from local_stack import down
+
+    return down()
+
+
 def main(argv: list[str] | None = None) -> int:
     """Parse CLI arguments and dispatch the requested task."""
     all_tasks = [
@@ -328,19 +344,13 @@ def main(argv: list[str] | None = None) -> int:
         "load-demo",
         "bootstrap",
         "gen-client",
-        *UNIMPLEMENTED_TASKS,
+        "up",
+        "down",
     ]
     parser = argparse.ArgumentParser(description="ChurnBrief task runner")
     parser.add_argument("task", choices=all_tasks, help="Task to execute")
     parser.add_argument("extra", nargs=argparse.REMAINDER, help="Optional task arguments")
     args = parser.parse_args(argv)
-
-    if args.task in UNIMPLEMENTED_TASKS:
-        print(
-            f"Task '{args.task}' is not implemented yet (scheduled for a later prompt).",
-            file=sys.stderr,
-        )
-        return 1
 
     extra_dispatch = {
         "train": task_train,
@@ -364,10 +374,12 @@ def main(argv: list[str] | None = None) -> int:
         "seed": task_seed,
         "bootstrap": task_bootstrap,
         "gen-client": task_gen_client,
+        "up": task_up,
+        "down": task_down,
     }
     try:
         return dispatch[args.task]()
-    except FileNotFoundError as exc:
+    except (OSError, RuntimeError, ValueError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
