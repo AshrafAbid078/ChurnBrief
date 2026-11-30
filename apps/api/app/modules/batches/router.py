@@ -3,7 +3,7 @@
 import uuid
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from app.core.deps import (
@@ -19,6 +19,7 @@ from app.modules.batches.ingest import (
     build_template_csv,
     create_batch_from_upload,
     get_batch_errors,
+    preview_batch_upload,
     render_batch_errors_csv,
     retry_failed_batch,
 )
@@ -26,10 +27,17 @@ from app.modules.batches.schemas import (
     BatchErrorReportResponse,
     BatchItemResponse,
     BatchListResponse,
+    BatchPreviewResponse,
+    BatchSegmentsResponse,
     BatchSummaryResponse,
     BatchUploadResponse,
 )
-from app.modules.batches.service import get_batch_detail, get_batch_summary, list_batches
+from app.modules.batches.service import (
+    get_batch_detail,
+    get_batch_segments,
+    get_batch_summary,
+    list_batches,
+)
 
 router = APIRouter(prefix="/batches", tags=["batches"])
 
@@ -49,6 +57,24 @@ def download_template(
     )
 
 
+@router.post("/preview", response_model=BatchPreviewResponse)
+async def preview_batch(
+    request: Request,
+    _user: Annotated[User, Depends(require_role(UserRole.ANALYST))],
+    db: Annotated[Session, Depends(get_db_session)],
+    file: Annotated[UploadFile, File(...)],
+    column_mapping: Annotated[str | None, Form()] = None,
+) -> BatchPreviewResponse:
+    """Preview column mapping, duplicate checksums, and strict validation without creating rows."""
+    settings = get_request_settings(request)
+    return await preview_batch_upload(
+        db,
+        upload=file,
+        settings=settings,
+        column_mapping_raw=column_mapping,
+    )
+
+
 @router.post("", response_model=BatchUploadResponse, status_code=202)
 async def upload_batch(
     request: Request,
@@ -56,6 +82,7 @@ async def upload_batch(
     db: Annotated[Session, Depends(get_db_session)],
     bundle: Annotated[LoadedModelBundle, Depends(get_loaded_bundle)],
     file: Annotated[UploadFile, File(...)],
+    column_mapping: Annotated[str | None, Form()] = None,
 ) -> BatchUploadResponse:
     """Validate an uploaded Telco CSV strictly, persist queued batch, and dispatch scoring."""
     settings = get_request_settings(request)
@@ -65,6 +92,7 @@ async def upload_batch(
         user=user,
         bundle=bundle,
         settings=settings,
+        column_mapping_raw=column_mapping,
     )
 
 
@@ -74,9 +102,10 @@ def batches_list(
     db: Annotated[Session, Depends(get_db_session)],
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 25,
+    status: Annotated[Literal["completed"] | None, Query()] = None,
 ) -> BatchListResponse:
     """List uploaded batches with pagination."""
-    return list_batches(db, page=page, page_size=page_size)
+    return list_batches(db, page=page, page_size=page_size, status=status)
 
 
 @router.get("/{batch_id}", response_model=BatchItemResponse)
@@ -142,3 +171,15 @@ def batch_summary(
     """Return SQL-aggregated dashboard KPIs, histogram, tiers, and exposure by contract."""
     settings = get_request_settings(request)
     return get_batch_summary(db, batch_id=batch_id, settings=settings)
+
+
+@router.get("/{batch_id}/segments", response_model=BatchSegmentsResponse)
+def batch_segments(
+    batch_id: uuid.UUID,
+    request: Request,
+    _user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db_session)],
+) -> BatchSegmentsResponse:
+    """Return named customer segments with group sizes and annualized revenue exposure."""
+    settings = get_request_settings(request)
+    return get_batch_segments(db, batch_id=batch_id, settings=settings)

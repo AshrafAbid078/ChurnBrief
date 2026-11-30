@@ -14,6 +14,7 @@ import type {
   CampaignWriteRequest,
   EligibilityOp,
   EligibilityRuleSchema,
+  SegmentCampaignPrefill,
 } from "@/lib/api/types";
 import {
   ELIGIBILITY_FIELDS,
@@ -175,6 +176,7 @@ interface CampaignBuilderFormProps {
   completedBatches: BatchItemResponse[];
   catalogActions: ActionCatalogItemResponse[];
   initialCampaign?: CampaignDetailResponse | null;
+  segmentPrefill?: SegmentCampaignPrefill | null;
   isSubmitting: boolean;
   submitError: unknown;
   onSubmit: (payload: CampaignWriteRequest, runPreviewAfter: boolean) => void;
@@ -186,14 +188,20 @@ export function CampaignBuilderForm({
   completedBatches,
   catalogActions,
   initialCampaign,
+  segmentPrefill,
   isSubmitting,
   submitError,
   onSubmit,
   onCancel,
 }: CampaignBuilderFormProps) {
-  const [name, setName] = useState(initialCampaign?.name ?? "");
+  const [name, setName] = useState(
+    initialCampaign?.name ?? segmentPrefill?.name ?? ""
+  );
   const [batchId, setBatchId] = useState(
-    initialCampaign?.batch_id ?? completedBatches[0]?.id ?? ""
+    initialCampaign?.batch_id ??
+      segmentPrefill?.batch_id ??
+      completedBatches[0]?.id ??
+      ""
   );
   const [budget, setBudget] = useState(
     initialCampaign ? String(initialCampaign.budget) : "5000.00"
@@ -205,13 +213,20 @@ export function CampaignBuilderForm({
     initialCampaign ? String(initialCampaign.horizon_months) : "12"
   );
   const [minProbability, setMinProbability] = useState(
-    initialCampaign ? String(initialCampaign.min_probability) : "0.250"
+    initialCampaign
+      ? String(initialCampaign.min_probability)
+      : segmentPrefill
+        ? String(segmentPrefill.min_probability)
+        : "0.250"
   );
   const [assumptionsNote, setAssumptionsNote] = useState(
     initialCampaign?.assumptions_note ??
       "Save rates and margin are placeholder planning assumptions, not measured causal effects."
   );
   const [actions, setActions] = useState<EditableAction[]>(() => {
+    const prefillRules = (segmentPrefill?.eligibility ?? []).map((rule) =>
+      ruleSchemaToEditable(rule)
+    );
     if (initialCampaign && initialCampaign.actions.length > 0) {
       return initialCampaign.actions.map((act) => ({
         id: makeLocalId("act"),
@@ -234,7 +249,7 @@ export function CampaignBuilderForm({
           cost_per_customer: String(first.default_cost),
           assumed_save_rate: String(first.default_save_rate),
           max_customers: "",
-          rules: [],
+          rules: prefillRules,
         },
       ];
     }
@@ -246,7 +261,7 @@ export function CampaignBuilderForm({
         cost_per_customer: "15.00",
         assumed_save_rate: "0.150",
         max_customers: "",
-        rules: [],
+        rules: prefillRules,
       },
     ];
   });

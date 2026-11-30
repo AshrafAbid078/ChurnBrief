@@ -87,6 +87,7 @@ For local stack startup, use the same loopback hostname for `WEB_ORIGIN` and `NE
 | `docs/APPLICATION_FLOW.md` | User flows, state machines, error handling, acceptance checks |
 | `docs/SPEC-ERRATA.md` | Historical decisions and change log (non-authoritative) |
 | `docs/build-prompt.md` | Ordered implementation prompts |
+| [`docs/ROADMAP.md`](docs/ROADMAP.md) | Post-v1 priorities, agent prompt, and code entry points |
 | `docs/AGENT-TOOLING.md` | Optional agent skills and tools, per-prompt mapping, safety rules |
 | `AGENTS.md` | Rules for coding agents |
 

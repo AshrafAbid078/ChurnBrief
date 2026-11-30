@@ -19,7 +19,7 @@ from app.modules.batches.models import ModelVersion
 from app.modules.customers.models import Customer
 from app.modules.scoring.service import count_batch_predictions, score_batch_chunk
 from app.workers.celery_app import celery_app, get_worker_bundle
-from app.workers.dispatcher import SCORE_BATCH_TASK_NAME
+from app.workers.dispatcher import PREVIEW_CAMPAIGN_TASK_NAME, SCORE_BATCH_TASK_NAME
 
 logger = logging.getLogger("churnbrief.workers.tasks")
 
@@ -443,3 +443,14 @@ def score_batch(self, batch_id: str) -> dict[str, object]:
         "scoring_attempt": result.scoring_attempt,
         "error_code": result.error_code,
     }
+
+
+@celery_app.task(name=PREVIEW_CAMPAIGN_TASK_NAME, ignore_result=True)
+def preview_campaign(campaign_id: str, job_id: str) -> None:
+    """Execute a durable, attempt-fenced campaign preview."""
+    from app.modules.campaigns.service import run_pending_campaign_preview
+
+    with init_db(get_settings())() as db:
+        run_pending_campaign_preview(
+            db, campaign_id=uuid.UUID(campaign_id), job_id=uuid.UUID(job_id)
+        )

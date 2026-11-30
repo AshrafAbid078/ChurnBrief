@@ -128,3 +128,82 @@ class BatchErrorReportResponse(BaseModel):
     status: str
     error_count: int
     errors: list[ValidationErrorItemSchema]
+
+
+class DuplicateBatchMatch(BaseModel):
+    """Prior upload sharing the exact same raw CSV SHA-256 checksum."""
+
+    batch_id: uuid.UUID
+    filename: str
+    status: str
+    row_count: int | None
+    created_at: datetime
+
+
+class BatchPreviewResponse(BaseModel):
+    """Non-persisting CSV preview, column mapping, duplicate detection, and strict validation."""
+
+    filename: str
+    file_sha256: str
+    row_count: int
+    is_exact_duplicate: bool
+    duplicate_batches: list[DuplicateBatchMatch]
+    source_columns: list[str]
+    required_columns: list[str]
+    optional_columns: list[str]
+    suggested_mapping: dict[str, str]
+    applied_mapping: dict[str, str]
+    unmapped_required_columns: list[str]
+    ignored_source_columns: list[str]
+    is_valid: bool
+    total_errors: int
+    errors: list[ValidationErrorItemSchema]
+    sample_rows: list[dict[str, str]]
+
+
+class SegmentExplorerFilters(BaseModel):
+    """Query filter payload to open a segment in Customer Explorer."""
+
+    batch_id: uuid.UUID
+    tier: Literal["high", "medium", "low"] | None = None
+    contract: str | None = None
+    min_tenure: int | None = None
+    max_tenure: int | None = None
+
+
+class SegmentCampaignPrefill(BaseModel):
+    """Prefill payload to carry segment rules into a campaign draft."""
+
+    batch_id: uuid.UUID
+    name: str
+    min_probability: float
+    eligibility: list[dict[str, object]]
+
+
+class CustomerSegmentItem(BaseModel):
+    """Named descriptive customer segment based on contract, tenure, and predicted risk."""
+
+    key: str
+    name: str
+    description: str
+    customer_count: int
+    share_of_batch: float
+    avg_probability: float
+    avg_monthly_charges: float
+    avg_tenure: float
+    annualized_revenue_exposure: float
+    explorer_filters: SegmentExplorerFilters
+    campaign_prefill: SegmentCampaignPrefill
+
+
+class BatchSegmentsResponse(BaseModel):
+    """Named customer segments for one completed scored batch."""
+
+    batch_id: uuid.UUID
+    filename: str
+    model_version: str
+    total_customers: int
+    total_revenue_at_risk: float
+    revenue_exposure_label: str = "Annualized revenue exposure (Predicted)"
+    thresholds: RiskThresholds
+    segments: list[CustomerSegmentItem]

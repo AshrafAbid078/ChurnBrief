@@ -13,7 +13,7 @@ import {
   StatePanel,
   formatApiErrorMessage,
 } from "@/components/ui/States";
-import { isBatchActive, useBatches, useBatchSummary, useCurrentUser } from "@/lib/api/queries";
+import { isBatchActive, useBatchSelection, useBatchSummary, useCurrentUser } from "@/lib/api/queries";
 import {
   formatCurrency,
   formatDate,
@@ -28,16 +28,8 @@ function DashboardContent() {
   const requestedBatchId = searchParams.get("batch_id");
 
   const userQuery = useCurrentUser(true);
-  const batchesQuery = useBatches(1, 50, userQuery.isSuccess, {
-    pollActive: Boolean(requestedBatchId),
-  });
-  const batches = batchesQuery.data?.items ?? [];
-
-  const selectedBatch =
-    batches.find((b) => b.id === requestedBatchId) ??
-    batches.find((b) => b.status === "completed") ??
-    batches[0] ??
-    null;
+  const batchesQuery = useBatchSelection(requestedBatchId, userQuery.isSuccess);
+  const { options: batches, selected: selectedBatch } = batchesQuery;
 
   const isCompleted = selectedBatch?.status === "completed";
   const isAnalyst = userQuery.data?.role === "analyst";

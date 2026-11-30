@@ -1,6 +1,7 @@
 import {
   BATCH_STATUS_LABELS,
   CAMPAIGN_STATUS_LABELS,
+  COMPARISON_PREVIEW_STATE_LABELS,
   RISK_TIER_LABELS,
 } from "./labels";
 
@@ -257,6 +258,75 @@ export function getCampaignStatusStyle(status: string): {
         label: status,
         className: "border-[#cbd5e1] bg-[#f1f5f9] text-[#334155]",
         dotClassName: "bg-[#64748b]",
+      };
+  }
+}
+
+export function formatSignedCurrency(value: number | null | undefined): string {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return "—";
+  }
+  if (Object.is(value, -0) || value === 0) {
+    return currencyFormatter.format(0);
+  }
+  const sign = value > 0 ? "+" : "-";
+  return `${sign}${currencyFormatter.format(Math.abs(value))}`;
+}
+
+export function formatSignedInteger(value: number | null | undefined): string {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return "—";
+  }
+  if (value === 0) {
+    return "0";
+  }
+  const sign = value > 0 ? "+" : "-";
+  return `${sign}${integerFormatter.format(Math.abs(value))}`;
+}
+
+export function formatSignedDecimal(
+  value: number | null | undefined,
+  digits = 2
+): string {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return "—";
+  }
+  if (Object.is(value, -0) || Math.abs(value) < 10 ** -(digits + 1)) {
+    return (0).toFixed(digits);
+  }
+  const sign = value > 0 ? "+" : "-";
+  return `${sign}${Math.abs(value).toFixed(digits)}`;
+}
+
+export function getComparisonPreviewStateStyle(state: string): {
+  label: string;
+  className: string;
+} {
+  switch (state) {
+    case "ready":
+      return {
+        label: COMPARISON_PREVIEW_STATE_LABELS.ready,
+        className: "border-[#86efac] bg-[#f0fdf4] text-[#166534]",
+      };
+    case "running":
+      return {
+        label: COMPARISON_PREVIEW_STATE_LABELS.running,
+        className: "border-[#93c5fd] bg-[#eff6ff] text-[#1e40af]",
+      };
+    case "missing":
+      return {
+        label: COMPARISON_PREVIEW_STATE_LABELS.missing,
+        className: "border-[#fcd34d] bg-[#fffbeb] text-[#92400e]",
+      };
+    case "stale":
+      return {
+        label: COMPARISON_PREVIEW_STATE_LABELS.stale,
+        className: "border-[#fca5a5] bg-[#fef2f2] text-[#991b1b]",
+      };
+    default:
+      return {
+        label: state,
+        className: "border-[#cbd5e1] bg-[#f1f5f9] text-[#334155]",
       };
   }
 }

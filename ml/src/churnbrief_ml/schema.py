@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+from decimal import Decimal
 from pathlib import Path
 
 import pandas as pd
@@ -16,6 +17,7 @@ TENURE_MAX = 120
 MONTHLY_CHARGES_MIN = 0.0
 MONTHLY_CHARGES_MAX = 500.0
 TOTAL_CHARGES_MIN = 0.0
+TOTAL_CHARGES_MAX = Decimal("99999999.99")
 
 REQUIRED_COLUMNS: tuple[str, ...] = (
     "customerID",

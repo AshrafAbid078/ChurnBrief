@@ -16,7 +16,7 @@ class UploadBodyLimitMiddleware:
         if not (
             scope["type"] == "http"
             and scope["method"] == "POST"
-            and scope["path"].rstrip("/") == "/api/v1/batches"
+            and scope["path"].rstrip("/") in {"/api/v1/batches", "/api/v1/batches/preview"}
         ):
             await self.app(scope, receive, send)
             return

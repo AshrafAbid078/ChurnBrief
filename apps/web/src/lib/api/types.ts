@@ -10,6 +10,18 @@ export type BatchSummaryResponse = components["schemas"]["BatchSummaryResponse"]
 export type BatchUploadResponse = components["schemas"]["BatchUploadResponse"];
 export type BatchErrorReportResponse =
   components["schemas"]["BatchErrorReportResponse"];
+export type DuplicateBatchMatch =
+  components["schemas"]["DuplicateBatchMatch"];
+export type BatchPreviewResponse =
+  components["schemas"]["BatchPreviewResponse"];
+export type SegmentExplorerFilters =
+  components["schemas"]["SegmentExplorerFilters"];
+export type SegmentCampaignPrefill =
+  components["schemas"]["SegmentCampaignPrefill"];
+export type CustomerSegmentItem =
+  components["schemas"]["CustomerSegmentItem"];
+export type BatchSegmentsResponse =
+  components["schemas"]["BatchSegmentsResponse"];
 export type ValidationErrorItemSchema =
   components["schemas"]["ValidationErrorItemSchema"];
 export type HistogramBin = components["schemas"]["HistogramBin"];
@@ -46,6 +58,7 @@ export type CampaignPreviewTotalsResponse =
   components["schemas"]["CampaignPreviewTotalsResponse"];
 export type CampaignAssignmentResponse =
   components["schemas"]["CampaignAssignmentResponse"];
+export type CampaignAssignmentPage = components["schemas"]["CampaignAssignmentPage"];
 export type CampaignListItemResponse =
   components["schemas"]["CampaignListItemResponse"];
 export type CampaignListResponse = components["schemas"]["CampaignListResponse"];
@@ -54,6 +67,43 @@ export type CampaignDetailResponse =
 export type CampaignWriteRequest = components["schemas"]["CampaignWriteRequest"];
 export type CampaignApproveRequest =
   components["schemas"]["CampaignApproveRequest"];
+export type CampaignReturnRequest =
+  components["schemas"]["CampaignReturnRequest"];
+export type CampaignDuplicateRequest =
+  components["schemas"]["CampaignDuplicateRequest"];
+export type CampaignOutcomeInitializeRequest =
+  components["schemas"]["CampaignOutcomeInitializeRequest"];
+export type CampaignOutcomeUpdateRequest =
+  components["schemas"]["CampaignOutcomeUpdateRequest"];
+export type CampaignOutcomeCohortStats =
+  components["schemas"]["CampaignOutcomeCohortStats"];
+export type CampaignOutcomeSummaryResponse =
+  components["schemas"]["CampaignOutcomeSummaryResponse"];
+export type CampaignOutcomeItemResponse =
+  components["schemas"]["CampaignOutcomeItemResponse"];
+export type CampaignOutcomeListResponse =
+  components["schemas"]["CampaignOutcomeListResponse"];
+export type OutcomeCohort = CampaignOutcomeItemResponse["cohort"];
+export type OutcomeFilterStatus =
+  | "pending"
+  | "contacted"
+  | "accepted"
+  | "churned"
+  | "retained";
+export type CampaignComparisonSideResponse =
+  components["schemas"]["CampaignComparisonSideResponse"];
+export type CampaignComparisonDeltaResponse =
+  components["schemas"]["CampaignComparisonDeltaResponse"];
+export type CampaignComparisonActionMetrics =
+  components["schemas"]["CampaignComparisonActionMetrics"];
+export type CampaignComparisonActionRow =
+  components["schemas"]["CampaignComparisonActionRow"];
+export type CampaignComparisonOverlapResponse =
+  components["schemas"]["CampaignComparisonOverlapResponse"];
+export type CampaignComparisonResponse =
+  components["schemas"]["CampaignComparisonResponse"];
+export type ComparisonPreviewState =
+  CampaignComparisonSideResponse["preview_state"];
 export type CampaignStatus = CampaignDetailResponse["status"];
 
 export interface CampaignQueryParams {
@@ -61,6 +111,14 @@ export interface CampaignQueryParams {
   page_size?: number;
   batch_id?: string;
   status?: CampaignStatus;
+}
+
+export interface CampaignAssignmentQueryParams {
+  campaignId: string;
+  selectionRunId: string;
+  page: number;
+  search: string;
+  actionId: string;
 }
 
 export type CustomerSortOption =
@@ -76,8 +134,19 @@ export interface CustomerQueryParams {
   batch_id: string;
   tier?: CustomerFilterTier;
   contract?: string;
+  min_tenure?: number;
+  max_tenure?: number;
   search?: string;
   sort?: CustomerSortOption;
+  page?: number;
+  page_size?: number;
+}
+
+export interface CampaignOutcomeQueryParams {
+  campaignId: string;
+  cohort?: OutcomeCohort;
+  status?: OutcomeFilterStatus;
+  search?: string;
   page?: number;
   page_size?: number;
 }

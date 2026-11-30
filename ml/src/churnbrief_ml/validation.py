@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 
 import pandas as pd
@@ -20,6 +21,7 @@ from churnbrief_ml.schema import (
     REQUIRED_COLUMNS,
     TENURE_MAX,
     TENURE_MIN,
+    TOTAL_CHARGES_MAX,
     TOTAL_CHARGES_MIN,
     CSVParseError,
     parse_csv_bytes,
@@ -193,12 +195,12 @@ def validate_dataframe(df: pd.DataFrame) -> ValidationResult:
                 "TotalCharges must be a plain nonnegative decimal number",
             )
         else:
-            total_val = float(total_raw)
-            if not math.isfinite(total_val) or total_val < TOTAL_CHARGES_MIN:
+            total_val = Decimal(total_raw)
+            if not TOTAL_CHARGES_MIN <= total_val <= TOTAL_CHARGES_MAX:
                 collector.add(
                     row_num,
                     "TotalCharges",
-                    f"TotalCharges must be >= {TOTAL_CHARGES_MIN}",
+                    f"TotalCharges must be between {TOTAL_CHARGES_MIN} and {TOTAL_CHARGES_MAX}",
                 )
 
         for cat_col in _STRING_CATEGORICAL_COLS:

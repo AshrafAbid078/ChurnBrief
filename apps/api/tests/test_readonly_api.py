@@ -336,6 +336,24 @@ def test_customers_filters_pagination_profile_explanation_and_model_info(readonl
         assert len(model_resp.json()["limitations"]) >= 3
 
 
+def test_explanations_follow_pinned_model_after_promotion(readonly_env) -> None:
+    app, _, ids, _ = readonly_env
+    settings = app.state.settings
+    models_dir = settings.resolved_model_dir
+    _force_logistic_fixture_bundle(models_dir.parent, version="v-lr-next")
+    promoted = create_app(settings_override=settings.model_copy(
+        update={"expected_model_version": "v-lr-next"}
+    ))
+
+    with TestClient(promoted) as client:
+        assert promoted.state.model_bundle.version == "v-lr-next"
+        _login(client)
+        response = client.get(f"/api/v1/customers/{ids['high_customer_id']}/explanation")
+        assert response.status_code == 200, response.text
+        assert response.json()["model_version"] == "v-lr"
+        assert len(response.json()["factors"]) == 22
+
+
 def test_load_demo_batch_loads_7043_classic_customers_and_predictions(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

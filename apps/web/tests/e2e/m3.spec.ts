@@ -295,7 +295,7 @@ test.describe("M3 End-to-End Campaign Lifecycle", () => {
 
     // Simulate a 409 CONFLICT on re-preview -> displays conflict banner with Preview again prompt
     let interceptOnce = true;
-    await page.route(`**/api/v1/campaigns/${zeroCampaignId}/preview`, async (route) => {
+    await page.route(`**/api/v1/campaigns/${zeroCampaignId}/preview?*`, async (route) => {
       if (interceptOnce) {
         interceptOnce = false;
         await route.fulfill({
@@ -330,5 +330,182 @@ test.describe("M3 End-to-End Campaign Lifecycle", () => {
     ).toBeVisible();
 
     expect(pageErrors, `Page errors: ${pageErrors.join("; ")}`).toEqual([]);
+  });
+
+  test("analyst duplicates and edits a campaign independently, compares missing/stale/ready previews, and manager approves from comparison", async ({
+    page,
+    browser,
+  }) => {
+    const pageErrors: string[] = [];
+    const serverErrors: string[] = [];
+    const authenticatedConsoleErrors: string[] = [];
+    let isSignedIn = false;
+
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+    page.on("response", (res) => {
+      if (res.status() >= 500) {
+        serverErrors.push(`${res.status()} ${res.url()}`);
+      }
+    });
+    page.on("console", (msg) => {
+      if (msg.type() === "error" && isSignedIn) {
+        authenticatedConsoleErrors.push(msg.text());
+      }
+    });
+
+    const ts = Date.now();
+    const planAName = `Compare Plan A ${ts}`;
+    const planBName = `Compare Plan B ${ts}`;
+
+    // 1. Analyst signs in and creates + previews Plan A
+    await signIn(page, "analyst@churnbrief.local", analystPassword);
+    isSignedIn = true;
+
+    await page.goto("/campaigns/new");
+    await expect(
+      page.getByRole("heading", { name: "New Retention Campaign" })
+    ).toBeVisible();
+    await page.getByLabel("Campaign name").fill(planAName);
+    await page.getByLabel("Budget (USD)").fill("600.00");
+    await page.getByLabel("Gross margin (0 to 1)").fill("0.300");
+    await page.getByLabel("Horizon (months)").fill("12");
+    await page.getByLabel("Min churn probability (0 to 1)").fill("0.200");
+    await page.getByLabel("Cost / customer ($)").first().fill("15.00");
+    await page.getByLabel(/^Save rate/).first().fill("0.25");
+    await page.getByRole("button", { name: "Save & run preview" }).click();
+    await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]+$/);
+    const planAId = page.url().split("/").pop()!;
+
+    await expect(page.getByRole("heading", { name: planAName })).toBeVisible();
+
+    // 2. Duplicate Plan A into an independent draft
+    await page.getByRole("button", { name: "Duplicate to draft" }).click();
+    await expect(page).toHaveURL(
+      new RegExp(`/campaigns/[0-9a-f-]+\\?duplicatedFrom=${planAId}$`)
+    );
+    const planBUrl = new URL(page.url());
+    const planBId = planBUrl.pathname.split("/").pop()!;
+    expect(planBId).not.toBe(planAId);
+    await expect(
+      page.getByRole("heading", { name: `${planAName} (Copy)` })
+    ).toBeVisible();
+    await expect(page.getByText("Draft", { exact: true }).first()).toBeVisible();
+
+    // 3. Compare while copy has no preview -> screen identifies the copy as needing preview
+    await page.getByRole("link", { name: "Compare with original" }).first().click();
+    await expect(page).toHaveURL(
+      new RegExp(`/campaigns/compare\\?left=${planAId}&right=${planBId}$`)
+    );
+    const blockedAlert = page.getByRole("alert", { name: "Comparison blocked" });
+    await expect(blockedAlert).toBeVisible();
+    await expect(blockedAlert).toContainText(`${planAName} (Copy)`);
+    await expect(page.getByText("Preview missing")).toBeVisible();
+
+    // 4. Open copy, edit independently (save draft without previewing), confirm stale warning
+    await page
+      .getByRole("article", { name: new RegExp(`Plan B.*${planAName} \\(Copy\\)`) })
+      .getByRole("link", { name: "Open campaign" })
+      .click();
+    await expect(page).toHaveURL(new RegExp(`/campaigns/${planBId}$`));
+    await page.getByRole("button", { name: "Edit campaign" }).click();
+    await page.getByLabel("Campaign name").fill(planBName);
+    await page.getByLabel("Budget (USD)").fill("120.00");
+    await page.getByLabel(/^Save rate/).first().fill("0.20");
+    await page.getByRole("button", { name: "Save edits", exact: true }).click();
+    await expect(page.getByRole("heading", { name: planBName })).toBeVisible();
+
+    // Verify Plan A is unchanged and compare flags Plan B as stale
+    await page.goto(`/campaigns/compare?left=${planAId}&right=${planBId}`);
+    await expect(page.getByRole("alert", { name: "Comparison blocked" })).toContainText(
+      planBName
+    );
+    await expect(page.getByText("Preview stale")).toBeVisible();
+
+    // 5. Analyst triggers preview directly from comparison view -> unlocks side-by-side results
+    await page.getByRole("button", { name: "Run preview" }).click();
+    const outcomesSection = page.getByRole("region", {
+      name: "Scenario comparison metrics",
+    });
+    await expect(outcomesSection).toBeVisible();
+    await expect(outcomesSection.getByText("Total spend")).toBeVisible();
+    await expect(outcomesSection.getByText("Customers reached")).toBeVisible();
+    await expect(outcomesSection.getByText("Expected net gain")).toBeVisible();
+    await expect(
+      outcomesSection.getByText("Calculated scenario").first()
+    ).toBeVisible();
+
+    const actionsSection = page.getByRole("region", {
+      name: "Action comparison",
+      exact: true,
+    });
+    await expect(actionsSection).toBeVisible();
+    await expect(
+      actionsSection.getByText("Assumed, not measured").first()
+    ).toBeVisible();
+    await expect(
+      actionsSection.getByText("Calculated scenario").first()
+    ).toBeVisible();
+    await expect(actionsSection.getByText("Assumptions differ")).toBeVisible();
+
+    // Responsive check on desktop and mobile (zero horizontal page overflow)
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth
+      )
+    ).toBe(true);
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth
+      )
+    ).toBe(true);
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    // 6. Manager selects both campaigns from list, reviews comparison, opens Plan B, and approves
+    const managerContext = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+    });
+    const managerPage = await managerContext.newPage();
+    managerPage.on("pageerror", (err) => pageErrors.push(err.message));
+
+    await signIn(managerPage, "manager@churnbrief.local", managerPassword);
+    await managerPage.goto("/campaigns");
+    await expect(managerPage.getByRole("button", { name: "Duplicate" })).toHaveCount(0);
+    await managerPage
+      .getByLabel(`Select ${planAName} for comparison`)
+      .check();
+    await managerPage
+      .getByLabel(`Select ${planBName} for comparison`)
+      .check();
+    await managerPage
+      .getByRole("link", { name: "Compare selected campaigns" })
+      .click();
+    await expect(managerPage).toHaveURL(
+      new RegExp(`/campaigns/compare\\?left=${planAId}&right=${planBId}$`)
+    );
+    await expect(
+      managerPage.getByRole("region", { name: "Scenario comparison metrics" })
+    ).toBeVisible();
+
+    await managerPage
+      .getByRole("article", { name: new RegExp(`Plan B.*${planBName}`) })
+      .getByRole("link", { name: "Open to approve" })
+      .click();
+    await expect(managerPage).toHaveURL(new RegExp(`/campaigns/${planBId}$`));
+    await managerPage.getByRole("button", { name: "Approve campaign" }).click();
+    await expect(
+      managerPage.getByText("Approved Snapshot Locked")
+    ).toBeVisible();
+
+    await managerContext.close();
+
+    expect(pageErrors, `Page errors: ${pageErrors.join("; ")}`).toEqual([]);
+    expect(
+      authenticatedConsoleErrors,
+      `Console errors: ${authenticatedConsoleErrors.join("; ")}`
+    ).toEqual([]);
+    expect(serverErrors, `Server 5xx errors: ${serverErrors.join("; ")}`).toEqual(
+      []
+    );
   });
 });

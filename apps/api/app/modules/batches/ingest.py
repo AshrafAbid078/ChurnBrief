@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import re
 import uuid
@@ -12,8 +13,14 @@ from typing import Any
 
 import pandas as pd
 from churnbrief_ml.cleaning import clean_dataframe
-from churnbrief_ml.schema import REQUIRED_COLUMNS, parse_csv_bytes
-from churnbrief_ml.validation import validate_csv_bytes
+from churnbrief_ml.schema import (
+    ALL_COLUMNS,
+    OPTIONAL_COLUMNS,
+    REQUIRED_COLUMNS,
+    CSVParseError,
+    parse_csv_bytes,
+)
+from churnbrief_ml.validation import validate_csv_bytes, validate_dataframe
 from fastapi import UploadFile
 from sqlalchemy import insert, select
 from sqlalchemy.orm import Session
@@ -27,7 +34,9 @@ from app.modules.auth.models import User
 from app.modules.batches.models import ModelVersion, UploadBatch
 from app.modules.batches.schemas import (
     BatchErrorReportResponse,
+    BatchPreviewResponse,
     BatchUploadResponse,
+    DuplicateBatchMatch,
     ValidationErrorItemSchema,
 )
 from app.modules.customers.models import Customer
@@ -280,6 +289,220 @@ def _to_upload_response(
     )
 
 
+def _normalize_col_key(name: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", name.strip().lower())
+
+
+def _suggest_column_mapping(source_columns: list[str]) -> dict[str, str]:
+    """Auto-match source CSV headers to canonical Telco schema columns."""
+    mapping: dict[str, str] = {}
+    used_sources: set[str] = set()
+    source_set = set(source_columns)
+
+    # 1. Exact matches first
+    for target in ALL_COLUMNS:
+        if target in source_set:
+            mapping[target] = target
+            used_sources.add(target)
+
+    # 2. Normalized case/punctuation-insensitive matches
+    norm_to_source: dict[str, str] = {}
+    for src in source_columns:
+        if src in used_sources:
+            continue
+        key = _normalize_col_key(src)
+        if key and key not in norm_to_source:
+            norm_to_source[key] = src
+
+    for target in ALL_COLUMNS:
+        if target in mapping:
+            continue
+        matched = norm_to_source.get(_normalize_col_key(target))
+        if matched is not None and matched not in used_sources:
+            mapping[target] = matched
+            used_sources.add(matched)
+
+    return mapping
+
+
+def _parse_column_mapping_json(raw_mapping: str | None) -> dict[str, str] | None:
+    if raw_mapping is None or not raw_mapping.strip():
+        return None
+    try:
+        parsed = json.loads(raw_mapping)
+    except json.JSONDecodeError as exc:
+        raise AppError(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="column_mapping must be valid JSON mapping target columns to source headers",
+        ) from exc
+    if not isinstance(parsed, dict):
+        raise AppError(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="column_mapping must be a JSON object",
+        )
+    allowed_targets = set(ALL_COLUMNS)
+    cleaned: dict[str, str] = {}
+    for target, source in parsed.items():
+        if not isinstance(target, str) or target not in allowed_targets:
+            raise AppError(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message=f"Unsupported target column in column_mapping: {target!r}",
+            )
+        if source is None:
+            continue
+        if not isinstance(source, str):
+            raise AppError(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message=f"Mapped source column for {target!r} must be a string",
+            )
+        src_clean = source.strip()
+        if src_clean:
+            cleaned[target] = src_clean
+    return cleaned
+
+
+def _apply_column_mapping(
+    raw_df: pd.DataFrame,
+    mapping: dict[str, str],
+) -> tuple[pd.DataFrame, list[str], list[str]]:
+    """Build a canonical-column DataFrame using mapping {target_col: source_col}."""
+    source_cols = list(raw_df.columns)
+    source_set = set(source_cols)
+    used_sources: set[str] = set()
+    mapped_data: dict[str, pd.Series] = {}
+
+    for target in ALL_COLUMNS:
+        src = mapping.get(target)
+        if src is None:
+            continue
+        if src not in source_set:
+            raise AppError(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message=f"Mapped source column {src!r} for {target!r} was not found in CSV header",
+            )
+        if src in used_sources:
+            raise AppError(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message=f"Source column {src!r} cannot be mapped to multiple target columns",
+            )
+        mapped_data[target] = raw_df[src]
+        used_sources.add(src)
+
+    remapped_df = pd.DataFrame(mapped_data, index=raw_df.index, dtype=object)
+    unmapped_required = [col for col in REQUIRED_COLUMNS if col not in mapped_data]
+    ignored_sources = [col for col in source_cols if col not in used_sources]
+    return remapped_df, unmapped_required, ignored_sources
+
+
+async def preview_batch_upload(
+    db: Session,
+    *,
+    upload: UploadFile,
+    settings: Settings,
+    column_mapping_raw: str | None = None,
+) -> BatchPreviewResponse:
+    """Preview column mapping, duplicate checksums, and strict validation without DB writes."""
+    safe_filename = sanitize_upload_filename(upload.filename)
+    explicit_mapping = _parse_column_mapping_json(column_mapping_raw)
+    raw_bytes, file_sha = await read_bounded_upload(
+        upload,
+        max_upload_mb=settings.max_upload_mb,
+    )
+
+    dup_rows = list(
+        db.execute(
+            select(UploadBatch)
+            .where(UploadBatch.file_sha256 == file_sha)
+            .order_by(UploadBatch.created_at.desc())
+            .limit(5)
+        )
+        .scalars()
+        .all()
+    )
+    duplicate_batches = [
+        DuplicateBatchMatch(
+            batch_id=b.id,
+            filename=b.filename,
+            status=b.status,
+            row_count=b.row_count,
+            created_at=b.created_at,
+        )
+        for b in dup_rows
+    ]
+
+    try:
+        raw_df = parse_csv_bytes(raw_bytes, max_rows=settings.max_upload_rows)
+    except CSVParseError as exc:
+        return BatchPreviewResponse(
+            filename=safe_filename,
+            file_sha256=file_sha,
+            row_count=0,
+            is_exact_duplicate=len(duplicate_batches) > 0,
+            duplicate_batches=duplicate_batches,
+            source_columns=[],
+            required_columns=list(REQUIRED_COLUMNS),
+            optional_columns=list(OPTIONAL_COLUMNS),
+            suggested_mapping={},
+            applied_mapping={},
+            unmapped_required_columns=list(REQUIRED_COLUMNS),
+            ignored_source_columns=[],
+            is_valid=False,
+            total_errors=1,
+            errors=[
+                ValidationErrorItemSchema(
+                    row=exc.row,
+                    column=exc.column,
+                    message=exc.message,
+                )
+            ],
+            sample_rows=[],
+        )
+
+    source_columns = [str(c) for c in raw_df.columns]
+    suggested_mapping = _suggest_column_mapping(source_columns)
+    applied_mapping = explicit_mapping if explicit_mapping is not None else suggested_mapping
+    remapped_df, unmapped_required, ignored_sources = _apply_column_mapping(
+        raw_df, applied_mapping
+    )
+    validation = validate_dataframe(remapped_df)
+
+    sample_rows: list[dict[str, str]] = []
+    for _, row in remapped_df.head(5).iterrows():
+        sample_rows.append({str(col): str(row[col]) for col in remapped_df.columns})
+
+    return BatchPreviewResponse(
+        filename=safe_filename,
+        file_sha256=file_sha,
+        row_count=len(raw_df),
+        is_exact_duplicate=len(duplicate_batches) > 0,
+        duplicate_batches=duplicate_batches,
+        source_columns=source_columns,
+        required_columns=list(REQUIRED_COLUMNS),
+        optional_columns=list(OPTIONAL_COLUMNS),
+        suggested_mapping=suggested_mapping,
+        applied_mapping=applied_mapping,
+        unmapped_required_columns=unmapped_required,
+        ignored_source_columns=ignored_sources,
+        is_valid=validation.is_valid,
+        total_errors=validation.total_errors,
+        errors=[
+            ValidationErrorItemSchema(
+                row=err.row,
+                column=err.column,
+                message=err.message,
+            )
+            for err in validation.errors
+        ],
+        sample_rows=sample_rows,
+    )
+
+
 async def create_batch_from_upload(
     db: Session,
     *,
@@ -287,9 +510,11 @@ async def create_batch_from_upload(
     user: User,
     bundle: LoadedModelBundle,
     settings: Settings,
+    column_mapping_raw: str | None = None,
 ) -> BatchUploadResponse:
     """Validate bounded CSV upload, persist batch + customers in one TX, and dispatch scoring."""
     safe_filename = sanitize_upload_filename(upload.filename)
+    explicit_mapping = _parse_column_mapping_json(column_mapping_raw)
     current_mv = _resolve_active_model_version(db, bundle=bundle)
 
     raw_bytes, file_sha = await read_bounded_upload(
@@ -297,7 +522,37 @@ async def create_batch_from_upload(
         max_upload_mb=settings.max_upload_mb,
     )
 
-    validation = validate_csv_bytes(raw_bytes, max_rows=settings.max_upload_rows)
+    if explicit_mapping is None:
+        validation = validate_csv_bytes(raw_bytes, max_rows=settings.max_upload_rows)
+        remapped_df: pd.DataFrame | None = None
+    else:
+        try:
+            raw_df = parse_csv_bytes(raw_bytes, max_rows=settings.max_upload_rows)
+        except CSVParseError as exc:
+            error_dicts = [{"row": exc.row, "column": exc.column, "message": exc.message}]
+            failed_batch = _persist_validation_failed_batch(
+                db,
+                filename=safe_filename,
+                file_sha256=file_sha,
+                user=user,
+                row_count=0,
+                total_errors=1,
+                error_report=error_dicts,
+            )
+            raise AppError(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="Uploaded CSV failed strict validation",
+                details={
+                    "batch_id": str(failed_batch.id),
+                    "row_count": 0,
+                    "error_count": 1,
+                    "errors": error_dicts,
+                },
+            ) from exc
+        remapped_df, _, _ = _apply_column_mapping(raw_df, explicit_mapping)
+        validation = validate_dataframe(remapped_df)
+
     if not validation.is_valid:
         error_dicts = [err.to_dict() for err in validation.errors]
         failed_batch = _persist_validation_failed_batch(
@@ -321,7 +576,11 @@ async def create_batch_from_upload(
             },
         )
 
-    cleaned = clean_dataframe(parse_csv_bytes(raw_bytes, max_rows=settings.max_upload_rows))
+    cleaned = clean_dataframe(
+        remapped_df
+        if remapped_df is not None
+        else parse_csv_bytes(raw_bytes, max_rows=settings.max_upload_rows)
+    )
     row_count = len(cleaned)
     model_version_str = current_mv.version
     model_version_id = current_mv.id

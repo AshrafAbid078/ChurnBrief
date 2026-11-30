@@ -9,7 +9,11 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.core.errors import AppError, ErrorCode
-from app.ml_runtime.loader import LoadedModelBundle
+from app.ml_runtime.loader import (
+    LoadedModelBundle,
+    ModelRuntimeError,
+    load_retained_model_bundle,
+)
 from app.ml_runtime.shap_service import full_explanation
 from app.modules.batches.models import ModelVersion, UploadBatch
 from app.modules.customers.models import Customer
@@ -22,7 +26,7 @@ def get_customer_explanation(
     db: Session,
     *,
     customer_id: uuid.UUID,
-    bundle: LoadedModelBundle,
+    bundle: LoadedModelBundle | None,
     settings: Settings,
 ) -> CustomerExplanationResponse:
     """Compute the full raw-score SHAP vector for one customer under its pinned model."""
@@ -42,15 +46,15 @@ def get_customer_explanation(
             code=ErrorCode.CONFLICT,
             message="Batch has no pinned model version",
         )
-    if bundle.version != mv_version:
-        raise AppError(
-            status_code=409,
-            code=ErrorCode.MODEL_VERSION_MISMATCH,
-            message=(
-                f"Batch pinned model version {mv_version!r} differs from loaded "
-                f"model version {bundle.version!r}"
-            ),
-        )
+    if bundle is None or bundle.version != mv_version:
+        try:
+            bundle = load_retained_model_bundle(settings.resolved_model_dir, mv_version)
+        except (ModelRuntimeError, OSError) as exc:
+            raise AppError(
+                status_code=503,
+                code=ErrorCode.MODEL_UNAVAILABLE,
+                message=f"Verified model {mv_version!r} is unavailable for this explanation",
+            ) from exc
 
     df = customers_to_dataframe([cust])
     exp = full_explanation(bundle, df)

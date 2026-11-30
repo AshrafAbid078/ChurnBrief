@@ -22,12 +22,14 @@ def customers_list(
     db: Annotated[Session, Depends(get_db_session)],
     tier: Literal["high", "medium", "low"] | None = None,
     contract: str | None = None,
+    min_tenure: Annotated[int | None, Query(ge=0, le=120)] = None,
+    max_tenure: Annotated[int | None, Query(ge=0, le=120)] = None,
     search: str | None = None,
     sort: SortOption = "probability_desc",
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 25,
 ) -> CustomerListResponse:
-    """List customers for a batch with tier, contract, search, sorting, and pagination."""
+    """List customers for a batch with tier, contract, tenure, search, sorting, and pagination."""
     settings = get_request_settings(request)
     return list_customers(
         db,
@@ -35,6 +37,8 @@ def customers_list(
         settings=settings,
         tier=tier,
         contract=contract,
+        min_tenure=min_tenure,
+        max_tenure=max_tenure,
         search=search,
         sort=sort,
         page=page,

@@ -14,12 +14,14 @@ import {
   DashboardIcon,
   MenuIcon,
   ModelIcon,
+  SegmentsIcon,
 } from "./ui/Icons";
 import { KpiRowSkeleton, PanelSkeleton, StatePanel, formatApiErrorMessage } from "./ui/States";
 
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Dashboard", icon: DashboardIcon },
   { href: "/customers", label: "Customers", icon: CustomersIcon },
+  { href: "/segments", label: "Segments", icon: SegmentsIcon },
   { href: "/batches", label: "Batches", icon: BatchesIcon },
   { href: "/campaigns", label: "Campaigns", icon: CampaignsIcon },
   { href: "/model", label: "Model Info", icon: ModelIcon },

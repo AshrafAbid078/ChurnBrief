@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -73,7 +74,20 @@ def load_model_bundle(
             f"models/CURRENT points to {current_version!r}, expected {expected_version!r}"
         )
 
-    bundle_dir = root / "versions" / current_version
+    return _load_version(root, expected_version)
+
+
+@lru_cache(maxsize=2)
+def load_retained_model_bundle(models_dir: Path, version: str) -> LoadedModelBundle:
+    """Load a verified historical bundle without consulting the active pointer."""
+    return _load_version(models_dir, version)
+
+
+def _load_version(root: Path, expected_version: str) -> LoadedModelBundle:
+    versions_dir = (root / "versions").resolve()
+    bundle_dir = (versions_dir / expected_version).resolve()
+    if bundle_dir.parent != versions_dir or bundle_dir.name != expected_version:
+        raise ModelUnavailableError("Invalid model version directory")
     if not bundle_dir.is_dir():
         raise ModelUnavailableError(f"Model version directory not found: {bundle_dir}")
 

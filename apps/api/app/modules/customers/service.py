@@ -41,6 +41,8 @@ def list_customers(
     settings: Settings,
     tier: Literal["high", "medium", "low"] | None = None,
     contract: str | None = None,
+    min_tenure: int | None = None,
+    max_tenure: int | None = None,
     search: str | None = None,
     sort: SortOption = "probability_desc",
     page: int = 1,
@@ -70,7 +72,16 @@ def list_customers(
         filters.append(Prediction.churn_probability < med_t)
 
     if contract:
-        filters.append(Customer.contract == contract)
+        parts = [c.strip() for c in contract.split(",") if c.strip()]
+        if len(parts) == 1:
+            filters.append(Customer.contract == parts[0])
+        elif len(parts) > 1:
+            filters.append(Customer.contract.in_(parts))
+
+    if min_tenure is not None:
+        filters.append(Customer.tenure >= min_tenure)
+    if max_tenure is not None:
+        filters.append(Customer.tenure <= max_tenure)
 
     if search and search.strip():
         pattern = f"%{_escape_like(search.strip())}%"

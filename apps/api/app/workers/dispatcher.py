@@ -13,6 +13,7 @@ from app.core.config import Settings
 logger = logging.getLogger(__name__)
 
 SCORE_BATCH_TASK_NAME = "app.workers.tasks.score_batch"
+PREVIEW_CAMPAIGN_TASK_NAME = "app.workers.tasks.preview_campaign"
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,6 +40,17 @@ def _build_sender_app(redis_url: str) -> Celery:
     return sender
 
 
+def _send_task(settings: Settings, name: str, args: list[str]) -> str | None:
+    sender = _build_sender_app(settings.redis_url)
+    try:
+        with sender.connection_for_write() as conn:
+            conn.ensure_connection(max_retries=0)
+            result = sender.send_task(name, args=args, retry=False, connection=conn)
+        return str(result.id) if result and result.id else None
+    finally:
+        sender.close()
+
+
 def enqueue_batch_scoring(
     batch_id: uuid.UUID,
     *,
@@ -50,17 +62,8 @@ def enqueue_batch_scoring(
     Never raises on broker failure: batch stays queued in PostgreSQL so P9
     reconciliation can dispatch it later.
     """
-    sender = _build_sender_app(settings.redis_url)
     try:
-        with sender.connection_for_write() as conn:
-            conn.ensure_connection(max_retries=0)
-            async_result = sender.send_task(
-                SCORE_BATCH_TASK_NAME,
-                args=[str(batch_id)],
-                retry=False,
-                connection=conn,
-            )
-        task_id = str(async_result.id) if async_result and async_result.id else None
+        task_id = _send_task(settings, SCORE_BATCH_TASK_NAME, [str(batch_id)])
         logger.info(
             "Batch scoring task dispatched batch_id=%s model_version=%s task_id=%s",
             batch_id,
@@ -83,5 +86,18 @@ def enqueue_batch_scoring(
                 "background broker recovers."
             ),
         )
-    finally:
-        sender.close()
+
+
+def enqueue_campaign_preview(
+    campaign_id: uuid.UUID, job_id: uuid.UUID, *, settings: Settings
+) -> bool:
+    """Dispatch a persisted preview; reconciliation will retry broker failures."""
+    try:
+        _send_task(settings, PREVIEW_CAMPAIGN_TASK_NAME, [str(campaign_id), str(job_id)])
+    except Exception as exc:
+        logger.warning(
+            "Campaign preview dispatch delayed campaign_id=%s job_id=%s error=%s",
+            campaign_id, job_id, type(exc).__name__,
+        )
+        return False
+    return True

@@ -223,3 +223,13 @@ def reconcile_batches() -> dict[str, int]:
         "dispatched_count": report.dispatched_count,
         "dispatch_failures": report.dispatch_failures,
     }
+
+
+@celery_app.task(name="app.workers.reconciliation.reconcile_campaign_previews")
+def reconcile_campaign_previews() -> int:
+    """Redispatch durable preview jobs with an expired lease or missing delivery."""
+    from app.modules.campaigns.service import dispatch_due_campaign_previews
+
+    cfg = get_settings()
+    with init_db(cfg)() as db:
+        return dispatch_due_campaign_previews(db, settings=cfg)

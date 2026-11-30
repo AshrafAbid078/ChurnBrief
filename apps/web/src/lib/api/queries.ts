@@ -9,12 +9,17 @@ import {
   archiveCampaign,
   createCampaign,
   createCatalogAction,
+  duplicateCampaign,
   fetchActions,
   fetchBatch,
   fetchBatches,
   fetchBatchErrors,
+  fetchBatchSegments,
   fetchBatchSummary,
+  fetchCampaignAssignments,
+  fetchCampaignComparison,
   fetchCampaignDetail,
+  fetchCampaignOutcomes,
   fetchCampaigns,
   fetchCurrentModel,
   fetchCurrentUser,
@@ -22,17 +27,27 @@ import {
   fetchCustomerProfile,
   fetchCustomers,
   getReadiness,
+  initializeCampaignOutcomes,
   loginWithPassword,
   logoutSession,
+  previewBatchCsv,
   previewCampaign,
   retryBatch,
+  returnCampaign,
   updateCampaign,
+  updateCampaignOutcome,
   uploadBatchCsv,
 } from "./client";
 import type {
   ActionCatalogCreateRequest,
   CampaignApproveRequest,
+  CampaignAssignmentQueryParams,
+  CampaignDuplicateRequest,
+  CampaignOutcomeInitializeRequest,
+  CampaignOutcomeQueryParams,
+  CampaignOutcomeUpdateRequest,
   CampaignQueryParams,
+  CampaignReturnRequest,
   CampaignWriteRequest,
   CustomerQueryParams,
   LoginRequest,
@@ -48,10 +63,11 @@ export function isBatchActive(status: string | null | undefined): boolean {
 export const queryKeys = {
   me: ["auth", "me"] as const,
   ready: ["health", "ready"] as const,
-  batches: (page = 1, pageSize = 50) =>
-    ["batches", { page, pageSize }] as const,
+  batches: (page = 1, pageSize = 50, status?: "completed") =>
+    ["batches", { page, pageSize, status }] as const,
   batchDetail: (batchId: string) => ["batches", batchId] as const,
   batchSummary: (batchId: string) => ["batches", batchId, "summary"] as const,
+  batchSegments: (batchId: string) => ["batches", batchId, "segments"] as const,
   batchErrors: (batchId: string) => ["batches", batchId, "errors"] as const,
   customers: (params: CustomerQueryParams) => ["customers", params] as const,
   customerProfile: (customerId: string) =>
@@ -64,6 +80,12 @@ export const queryKeys = {
     ["campaigns", params ?? {}] as const,
   campaignDetail: (campaignId: string) =>
     ["campaigns", "detail", campaignId] as const,
+  campaignAssignments: (params: CampaignAssignmentQueryParams) =>
+    ["campaigns", "assignments", params] as const,
+  campaignCompare: (leftId: string, rightId: string) =>
+    ["campaigns", "compare", leftId, rightId] as const,
+  campaignOutcomes: (params: CampaignOutcomeQueryParams) =>
+    ["campaigns", "outcomes", params] as const,
 };
 
 function shouldRetryRequest(failureCount: number, error: unknown): boolean {
@@ -99,12 +121,12 @@ export function useBatches(
   page = 1,
   pageSize = 50,
   enabled = true,
-  options?: { pollActive?: boolean }
+  options?: { pollActive?: boolean; status?: "completed" }
 ) {
   const pollActive = options?.pollActive ?? false;
   return useQuery({
-    queryKey: queryKeys.batches(page, pageSize),
-    queryFn: ({ signal }) => fetchBatches(page, pageSize, signal),
+    queryKey: queryKeys.batches(page, pageSize, options?.status),
+    queryFn: ({ signal }) => fetchBatches(page, pageSize, signal, options?.status),
     enabled,
     retry: shouldRetryRequest,
     staleTime: pollActive ? 2_000 : 30_000,
@@ -137,6 +159,31 @@ export function useBatch(
   });
 }
 
+export function useBatchSelection(requestedBatchId: string | null, enabled: boolean) {
+  const recent = useBatches(1, 50, enabled);
+  const requested = useBatch(enabled ? requestedBatchId : null, { pollActive: true });
+  const recentBatches = recent.data?.items ?? [];
+  const recentCompleted = recentBatches.find((batch) => batch.status === "completed");
+  const needsCompleted = enabled && requestedBatchId === null
+    && recent.isSuccess && recentBatches.length > 0 && !recentCompleted;
+  const completed = useBatches(1, 1, needsCompleted, { status: "completed" });
+  const selected = requestedBatchId !== null
+    ? requested.data
+    : recentCompleted ?? completed.data?.items[0] ?? recentBatches[0];
+  const options = selected && !recentBatches.some((batch) => batch.id === selected.id)
+    ? [selected, ...recentBatches] : recentBatches;
+  const activeQuery = requestedBatchId !== null ? requested : needsCompleted ? completed : recent;
+
+  return {
+    selected,
+    options,
+    isLoading: activeQuery.isLoading,
+    isError: activeQuery.isError,
+    error: activeQuery.error,
+    refetch: activeQuery.refetch,
+  };
+}
+
 export function useBatchErrors(batchId: string | null, enabled = true) {
   return useQuery({
     queryKey: queryKeys.batchErrors(batchId ?? "none"),
@@ -152,6 +199,16 @@ export function useBatchSummary(batchId: string | null) {
     queryKey: queryKeys.batchSummary(batchId ?? "none"),
     queryFn: ({ signal }) => fetchBatchSummary(batchId!, signal),
     enabled: Boolean(batchId),
+    retry: shouldRetryRequest,
+    staleTime: 30_000,
+  });
+}
+
+export function useBatchSegments(batchId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.batchSegments(batchId ?? "none"),
+    queryFn: ({ signal }) => fetchBatchSegments(batchId!, signal),
+    enabled: Boolean(batchId) && enabled,
     retry: shouldRetryRequest,
     staleTime: 30_000,
   });
@@ -228,7 +285,8 @@ export function useUploadBatchMutation() {
     mutationFn: (payload: {
       file: File;
       onProgress?: (event: UploadProgressEvent) => void;
-    }) => uploadBatchCsv(payload.file, payload.onProgress),
+      columnMapping?: Record<string, string>;
+    }) => uploadBatchCsv(payload.file, payload.onProgress, payload.columnMapping),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["batches"] });
     },
@@ -237,6 +295,15 @@ export function useUploadBatchMutation() {
         void client.invalidateQueries({ queryKey: ["batches"] });
       }
     },
+  });
+}
+
+export function usePreviewBatchMutation() {
+  return useMutation({
+    mutationFn: (payload: {
+      file: File;
+      columnMapping?: Record<string, string>;
+    }) => previewBatchCsv(payload.file, payload.columnMapping),
   });
 }
 
@@ -295,6 +362,53 @@ export function useCampaignDetail(
     enabled: Boolean(campaignId) && enabled,
     retry: shouldRetryRequest,
     staleTime: 15_000,
+    refetchInterval: (query) => query.state.data?.preview_job_id ? 2_000 : false,
+  });
+}
+
+export function useCampaignAssignments(params: CampaignAssignmentQueryParams, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.campaignAssignments(params),
+    queryFn: ({ signal }) => fetchCampaignAssignments(params, signal),
+    enabled,
+    retry: shouldRetryRequest,
+    staleTime: 15_000,
+  });
+}
+
+export function useCampaignComparison(
+  leftId: string | null,
+  rightId: string | null,
+  enabled = true
+) {
+  const validPair = Boolean(leftId && rightId && leftId !== rightId);
+  return useQuery({
+    queryKey: queryKeys.campaignCompare(leftId ?? "none", rightId ?? "none"),
+    queryFn: ({ signal }) => fetchCampaignComparison(leftId!, rightId!, signal),
+    enabled: enabled && validPair,
+    retry: shouldRetryRequest,
+    staleTime: 10_000,
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      if (data?.left.preview_job_id || data?.right.preview_job_id) {
+        return 2_000;
+      }
+      return false;
+    },
+  });
+}
+
+export function useDuplicateCampaignMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: {
+      campaignId: string;
+      body?: CampaignDuplicateRequest;
+    }) => duplicateCampaign(payload.campaignId, payload.body),
+    onSuccess: (detail) => {
+      void client.invalidateQueries({ queryKey: ["campaigns"] });
+      client.setQueryData(queryKeys.campaignDetail(detail.id), detail);
+    },
   });
 }
 
@@ -353,6 +467,62 @@ export function useArchiveCampaignMutation() {
     onSuccess: (detail) => {
       void client.invalidateQueries({ queryKey: ["campaigns"] });
       client.setQueryData(queryKeys.campaignDetail(detail.id), detail);
+    },
+  });
+}
+
+export function useReturnCampaignMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: {
+      campaignId: string;
+      body: CampaignReturnRequest;
+    }) => returnCampaign(payload.campaignId, payload.body),
+    onSuccess: (detail) => {
+      void client.invalidateQueries({ queryKey: ["campaigns"] });
+      client.setQueryData(queryKeys.campaignDetail(detail.id), detail);
+    },
+  });
+}
+
+export function useCampaignOutcomes(
+  params: CampaignOutcomeQueryParams,
+  enabled = true
+) {
+  return useQuery({
+    queryKey: queryKeys.campaignOutcomes(params),
+    queryFn: ({ signal }) => fetchCampaignOutcomes(params, signal),
+    enabled: Boolean(params.campaignId) && enabled,
+    retry: shouldRetryRequest,
+    staleTime: 10_000,
+  });
+}
+
+export function useInitializeOutcomesMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: {
+      campaignId: string;
+      body: CampaignOutcomeInitializeRequest;
+    }) => initializeCampaignOutcomes(payload.campaignId, payload.body),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["campaigns", "outcomes"] });
+      void client.invalidateQueries({ queryKey: ["campaigns", "detail"] });
+    },
+  });
+}
+
+export function useUpdateOutcomeMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: {
+      campaignId: string;
+      outcomeId: string;
+      body: CampaignOutcomeUpdateRequest;
+    }) =>
+      updateCampaignOutcome(payload.campaignId, payload.outcomeId, payload.body),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["campaigns", "outcomes"] });
     },
   });
 }

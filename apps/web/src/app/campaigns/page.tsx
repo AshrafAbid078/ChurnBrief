@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { CampaignStatusBadge, EvidenceBadge } from "@/components/ui/Badges";
@@ -10,7 +11,12 @@ import {
   StatePanel,
   formatApiErrorMessage,
 } from "@/components/ui/States";
-import { useBatches, useCampaigns, useCurrentUser } from "@/lib/api/queries";
+import {
+  useBatches,
+  useCampaigns,
+  useCurrentUser,
+  useDuplicateCampaignMutation,
+} from "@/lib/api/queries";
 import type { CampaignStatus } from "@/lib/api/types";
 import { formatCurrency, formatDate, formatInteger } from "@/lib/format";
 import { CAMPAIGN_LABELS, CAMPAIGN_STATUS_LABELS } from "@/lib/labels";
@@ -26,9 +32,13 @@ const STATUS_OPTIONS: readonly { value: "" | CampaignStatus; label: string }[] =
 ];
 
 export default function CampaignsPage() {
+  const router = useRouter();
   const [statusFilter, setStatusFilter] = useState<"" | CampaignStatus>("");
   const [batchFilter, setBatchFilter] = useState("");
   const [page, setPage] = useState(1);
+  const [selectedForCompare, setSelectedForCompare] = useState<string[]>([]);
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
+  const [duplicateError, setDuplicateError] = useState<unknown>(null);
 
   const userQuery = useCurrentUser(true);
   const batchesQuery = useBatches(1, 50, userQuery.isSuccess);
@@ -41,6 +51,7 @@ export default function CampaignsPage() {
     },
     userQuery.isSuccess
   );
+  const duplicateMutation = useDuplicateCampaignMutation();
 
   const isAnalyst = userQuery.data?.role === "analyst";
   const items = campaignsQuery.data?.items ?? [];
@@ -49,6 +60,48 @@ export default function CampaignsPage() {
   const completedBatches = (batchesQuery.data?.items ?? []).filter(
     (b) => b.status === "completed"
   );
+
+  function toggleCompareSelection(campaignId: string) {
+    setSelectedForCompare((prev) => {
+      if (prev.includes(campaignId)) {
+        return prev.filter((id) => id !== campaignId);
+      }
+      if (prev.length >= 2) {
+        return [prev[1], campaignId];
+      }
+      return [...prev, campaignId];
+    });
+  }
+
+  function handleDuplicateRow(campaignId: string) {
+    if (duplicatingId) {
+      return;
+    }
+    setDuplicateError(null);
+    setDuplicatingId(campaignId);
+    duplicateMutation.mutate(
+      { campaignId },
+      {
+        onSuccess: (copy) => {
+          setDuplicatingId(null);
+          router.push(
+            `/campaigns/${copy.id}?duplicatedFrom=${encodeURIComponent(campaignId)}`
+          );
+        },
+        onError: (err) => {
+          setDuplicatingId(null);
+          setDuplicateError(err);
+        },
+      }
+    );
+  }
+
+  const compareHref =
+    selectedForCompare.length === 2
+      ? `/campaigns/compare?left=${encodeURIComponent(selectedForCompare[0])}&right=${encodeURIComponent(selectedForCompare[1])}`
+      : selectedForCompare.length === 1
+        ? `/campaigns/compare?left=${encodeURIComponent(selectedForCompare[0])}`
+        : "/campaigns/compare";
 
   return (
     <AppShell
@@ -65,6 +118,14 @@ export default function CampaignsPage() {
             <RefreshIcon className="h-4 w-4 shrink-0" />
             <span>{campaignsQuery.isFetching ? "Refreshing..." : "Refresh"}</span>
           </button>
+          <Link
+            href={compareHref}
+            className="workspace-button inline-flex min-h-11 items-center rounded-[6px] px-3.5 text-sm font-medium"
+          >
+            {selectedForCompare.length === 2
+              ? "Compare selected (2)"
+              : "Compare campaigns"}
+          </Link>
           {isAnalyst && (
             <Link
               href="/campaigns/new"
@@ -150,6 +211,50 @@ export default function CampaignsPage() {
           )}
         </section>
 
+        {duplicateError !== null && (
+          <div
+            role="alert"
+            className="rounded-[8px] border border-[#fca5a5] bg-[#fef2f2] px-4 py-3 text-sm text-[#991b1b]"
+          >
+            <p className="font-semibold">
+              {formatApiErrorMessage(duplicateError).title}
+            </p>
+            <p className="mt-0.5 text-xs">
+              {formatApiErrorMessage(duplicateError).description}
+            </p>
+          </div>
+        )}
+
+        {selectedForCompare.length > 0 && (
+          <section
+            aria-label="Comparison selection"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#93c5fd] bg-[#eff6ff] px-5 py-3 text-xs text-[#1e40af]"
+          >
+            <span className="font-medium">
+              {selectedForCompare.length === 2
+                ? "2 campaigns selected for side-by-side comparison."
+                : "1 campaign selected. Choose one more campaign to compare side by side."}
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {selectedForCompare.length === 2 && (
+                <Link
+                  href={compareHref}
+                  className="inline-flex min-h-10 items-center rounded-[6px] bg-[var(--accent-primary)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
+                >
+                  Compare selected campaigns
+                </Link>
+              )}
+              <button
+                type="button"
+                onClick={() => setSelectedForCompare([])}
+                className="workspace-button inline-flex min-h-10 items-center rounded-[6px] px-3 text-xs font-medium"
+              >
+                Clear selection
+              </button>
+            </div>
+          </section>
+        )}
+
         {campaignsQuery.isLoading ? (
           <PanelSkeleton />
         ) : campaignsQuery.isError ? (
@@ -213,6 +318,9 @@ export default function CampaignsPage() {
               <table className="w-full min-w-[860px] border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs font-semibold text-[var(--ink-muted)]">
+                    <th scope="col" className="w-12 px-3 py-3 text-center">
+                      Compare
+                    </th>
                     <th scope="col" className="px-4 py-3">
                       Campaign
                     </th>
@@ -240,11 +348,22 @@ export default function CampaignsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-subtle)]">
-                  {items.map((campaign) => (
+                  {items.map((campaign) => {
+                    const isChecked = selectedForCompare.includes(campaign.id);
+                    return (
                     <tr
                       key={campaign.id}
                       className="transition-colors duration-150 hover:bg-[var(--bg-hover)]"
                     >
+                      <td className="px-3 py-3.5 text-center">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${campaign.name} for comparison`}
+                          checked={isChecked}
+                          onChange={() => toggleCompareSelection(campaign.id)}
+                          className="h-4 w-4 cursor-pointer rounded border-[var(--border-strong)] accent-[var(--accent-primary)]"
+                        />
+                      </td>
                       <td className="px-4 py-3.5">
                         <Link
                           href={`/campaigns/${campaign.id}`}
@@ -294,15 +413,30 @@ export default function CampaignsPage() {
                       </td>
 
                       <td className="px-4 py-3.5 text-right">
-                        <Link
-                          href={`/campaigns/${campaign.id}`}
-                          className="workspace-button inline-flex min-h-11 items-center whitespace-nowrap rounded-[6px] px-3 text-xs font-semibold"
-                        >
-                          Open
-                        </Link>
+                        <div className="inline-flex items-center justify-end gap-2">
+                          {isAnalyst && (
+                            <button
+                              type="button"
+                              onClick={() => handleDuplicateRow(campaign.id)}
+                              disabled={duplicatingId !== null}
+                              className="workspace-button inline-flex min-h-11 items-center whitespace-nowrap rounded-[6px] px-3 text-xs font-medium disabled:opacity-50"
+                            >
+                              {duplicatingId === campaign.id
+                                ? "Copying..."
+                                : "Duplicate"}
+                            </button>
+                          )}
+                          <Link
+                            href={`/campaigns/${campaign.id}`}
+                            className="workspace-button inline-flex min-h-11 items-center whitespace-nowrap rounded-[6px] px-3 text-xs font-semibold"
+                          >
+                            Open
+                          </Link>
+                        </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

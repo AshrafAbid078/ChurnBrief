@@ -328,6 +328,26 @@ test.describe("M2 End-to-End Upload & Scoring Flow", () => {
     const queuedId = "11111111-1111-4111-8111-111111111111";
     const failedId = "22222222-2222-4222-8222-222222222222";
     const staleCreatedAt = new Date(Date.now() - 180_000).toISOString();
+    const queuedBatch = {
+      id: queuedId,
+      filename: "delayed-queue.csv",
+      status: "queued",
+      row_count: 120,
+      scored_count: 0,
+      error_count: 0,
+      model_version_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      model_version: "v1",
+      scoring_attempt: 0,
+      error_code: null,
+      error_message: null,
+      created_at: staleCreatedAt,
+      started_at: null,
+      completed_at: null,
+    };
+
+    await page.route(`**/api/v1/batches/${queuedId}`, (route) =>
+      route.fulfill({ json: queuedBatch })
+    );
 
     await page.route("**/api/v1/batches?*", async (route) => {
       await route.fulfill({
@@ -335,22 +355,7 @@ test.describe("M2 End-to-End Upload & Scoring Flow", () => {
         contentType: "application/json",
         body: JSON.stringify({
           items: [
-            {
-              id: queuedId,
-              filename: "delayed-queue.csv",
-              status: "queued",
-              row_count: 120,
-              scored_count: 0,
-              error_count: 0,
-              model_version_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-              model_version: "v1",
-              scoring_attempt: 0,
-              error_code: null,
-              error_message: null,
-              created_at: staleCreatedAt,
-              started_at: null,
-              completed_at: null,
-            },
+            queuedBatch,
             {
               id: failedId,
               filename: "mismatched-model.csv",
@@ -432,6 +437,7 @@ test.describe("M2 End-to-End Upload & Scoring Flow", () => {
     ).toHaveAttribute("href", "/batches");
 
     await page.unroute("**/api/v1/batches?*");
+    await page.unroute(`**/api/v1/batches/${queuedId}`);
     await page.unroute(`**/api/v1/batches/${failedId}/retry`);
 
     // Manager role sees read-only notice and cannot upload or retry

@@ -11,7 +11,7 @@ import {
   StatePanel,
   formatApiErrorMessage,
 } from "@/components/ui/States";
-import { useBatches, useCurrentUser, useCustomers } from "@/lib/api/queries";
+import { useBatchSelection, useCurrentUser, useCustomers } from "@/lib/api/queries";
 import type { CustomerFilterTier, CustomerSortOption } from "@/lib/api/types";
 import {
   formatCurrency,
@@ -22,7 +22,12 @@ import {
 } from "@/lib/format";
 import { EXPOSURE_LABELS, SHAP_LABELS } from "@/lib/labels";
 
-const CONTRACT_OPTIONS = ["Month-to-month", "One year", "Two year"] as const;
+const CONTRACT_OPTIONS = [
+  "Month-to-month",
+  "One year",
+  "Two year",
+  "One year,Two year",
+] as const;
 
 const SORT_OPTIONS: { value: CustomerSortOption; label: string }[] = [
   { value: "probability_desc", label: "Predicted probability (high to low)" },
@@ -41,6 +46,16 @@ function CustomersExplorerContent() {
   const tierParam: CustomerFilterTier | "" =
     tier === "high" || tier === "medium" || tier === "low" ? tier : "";
   const contractParam = CONTRACT_OPTIONS.find((contract) => contract === searchParams.get("contract")) ?? "";
+  const rawMinTenure = searchParams.get("min_tenure");
+  const rawMaxTenure = searchParams.get("max_tenure");
+  const minTenureParam =
+    rawMinTenure !== null && rawMinTenure !== "" && Number.isInteger(Number(rawMinTenure))
+      ? Number(rawMinTenure)
+      : undefined;
+  const maxTenureParam =
+    rawMaxTenure !== null && rawMaxTenure !== "" && Number.isInteger(Number(rawMaxTenure))
+      ? Number(rawMaxTenure)
+      : undefined;
   const searchParam = searchParams.get("search") ?? "";
   const sortParam = SORT_OPTIONS.find(({ value }) => value === searchParams.get("sort"))?.value
     ?? "probability_desc";
@@ -50,14 +65,8 @@ function CustomersExplorerContent() {
   const [searchDraft, setSearchDraft] = useState(searchParam);
 
   const userQuery = useCurrentUser(true);
-  const batchesQuery = useBatches(1, 50, userQuery.isSuccess);
-  const batches = batchesQuery.data?.items ?? [];
-
-  const activeBatch =
-    batches.find((b) => b.id === requestedBatchId) ??
-    batches.find((b) => b.status === "completed") ??
-    batches[0] ??
-    null;
+  const batchesQuery = useBatchSelection(requestedBatchId, userQuery.isSuccess);
+  const { options: batches, selected: activeBatch } = batchesQuery;
 
   const customersQuery = useCustomers(
     activeBatch && activeBatch.status === "completed"
@@ -65,6 +74,8 @@ function CustomersExplorerContent() {
           batch_id: activeBatch.id,
           tier: tierParam || undefined,
           contract: contractParam || undefined,
+          min_tenure: minTenureParam,
+          max_tenure: maxTenureParam,
           search: searchParam || undefined,
           sort: sortParam,
           page: pageParam,
@@ -211,7 +222,9 @@ function CustomersExplorerContent() {
                   <option value="">All contracts</option>
                   {CONTRACT_OPTIONS.map((contract) => (
                     <option key={contract} value={contract}>
-                      {contract}
+                      {contract === "One year,Two year"
+                        ? "Annual & Two-Year"
+                        : contract}
                     </option>
                   ))}
                 </select>

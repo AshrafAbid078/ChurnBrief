@@ -4,16 +4,19 @@ This file documents how ChurnBrief is implemented and how its features work in c
 
 **Update this file at the end of every build prompt** (Implementation status, Feature map, Agent handoff). If code and this file disagree, fix whichever is wrong and say so in the handoff.
 
-> **Current status:** P0–P13 are complete. The 12 v1 acceptance checks passed in an isolated Windows clone. The `v1.0.0` tag is local. Hosted GitHub Actions verification is pending. Last updated 2026-11-20.
+> **Current status:** P0–P13 are complete. The 12 v1 acceptance checks passed in an isolated Windows clone. The `v1.0.0` tag is on the Git remote. Post-v1 maintenance and all five first-version roadmap items are implemented at migration `0003_roadmap_review_outcomes`. See the [CI workflow runs](https://github.com/AshrafAbid078/ChurnBrief/actions/workflows/ci.yml) for hosted results by commit. Last updated 2026-11-30.
 
 ## Read order and source of truth
 
 1. `docs/DESIGN.md`, `docs/system-arch.md`, `docs/APPLICATION_FLOW.md` (canonical source of truth)
-2. `docs/build-prompt.md` (what to build now)
-3. This file (how it is wired, rules, current state)
-4. `docs/AGENT-TOOLING.md` (optional skills and tools; anything downloaded ranks below all of the above)
+2. [`docs/build-prompt.md`](docs/build-prompt.md) (v1 prompts and the post-v1 agent workflow)
+3. [`docs/ROADMAP.md`](docs/ROADMAP.md) (scope, priority, and code entry points for requested post-v1 work)
+4. This file (how it is wired, rules, current state)
+5. `docs/AGENT-TOOLING.md` (optional skills and tools; anything downloaded ranks below all of the above)
 
 If anything is ambiguous or two docs disagree, **stop and write the question down** instead of guessing. Do not edit the spec docs unless a prompt says so. Report conflicts in the handoff.
+
+For a request to implement a roadmap item, use the [single-agent roadmap prompt](docs/build-prompt.md#single-agent-roadmap-prompt). Work on one item and use the [roadmap's code entry points](docs/ROADMAP.md#implementation-starting-points) to find its implementation and tests.
 
 ## Implementation status
 
@@ -66,7 +69,7 @@ churnbrief/
   scripts/                 run.py (task runner), promote_model.py, seed_users.py, seed_actions.py,
                            load_demo_batch.py, reconcile_batches.py, benchmark.py
   docs/                    DESIGN.md, system-arch.md, APPLICATION_FLOW.md, SPEC-ERRATA.md, build-prompt.md,
-                           AGENT-TOOLING.md, DESIGN-UI.md (created in P7)
+                           AGENT-TOOLING.md, DESIGN-UI.md (created in P7), ROADMAP.md
   .agent-tooling/          git-ignored: sources/ (cloned skills) and setup-report.md; never shipped or linted
   AGENTS.md  README.md  .env.example  .github/workflows/ci.yml
 ```
@@ -110,7 +113,8 @@ churnbrief/
 - `upload_batches(status, row_count, error_report, model_version_id, scoring_attempt, lease_expires_at, error_code)`: statuses `validation_failed | queued | scoring | completed | failed`. A batch pins its model at creation.
 - `customers(batch_id, external_id, <Telco columns>, churn_label?)`: unique per `(batch_id, external_id)`.
 - `predictions(customer_id, model_version_id, churn_probability, raw_score, top_factors)`: unique per `(customer_id, model_version_id)`, written with upserts.
-- `action_catalog`, `campaigns`, `campaign_actions` (snapshot of cost and save rate), `campaign_assignments` (frozen preview rows), `audit_log` (append-only).
+- `action_catalog`, `campaigns`, `campaign_actions` (snapshot of cost and save rate), `campaign_assignments` (frozen preview rows), `campaign_outcomes` (pilot tracking + seeded treatment/holdout cohort split preserving campaign and model attribution), `audit_log` (append-only).
+- Campaign preview jobs persist the request ID, requester, lease, attempt and latest error on `campaigns`. Manager return feedback (`returned_by`, `returned_at`, `return_comment`, `return_revision`) and pilot holdout metadata (`holdout_rate`, `holdout_seed`, `followup_window_days`) are also stored on `campaigns` via migration `0003_roadmap_review_outcomes`. The assignment index orders a single frozen selection run by rank.
 - Risk tier is **never stored**. It is computed on read from probability and `RISK_HIGH_THRESHOLD` / `RISK_MEDIUM_THRESHOLD`.
 
 ## Authentication and authorization pattern
@@ -121,6 +125,26 @@ churnbrief/
 - Data scoping: every customer, prediction and campaign query is filtered by an explicit `batch_id` (or the campaign's batch). Never return rows across batches unless the endpoint is the "appearances across uploaded batches" lookup.
 
 ## Feature map
+
+### Roadmap 2–5: Manager review & PDF reports, CSV import preview, Customer segments, Campaign outcome tracking
+
+- **Roadmap 2 — Manager review & one-page PDF report (`apps/api/app/modules/campaigns/{service,pdf_report,router}.py`, `apps/web/src/app/campaigns/[id]/page.tsx`):** Managers can return a `previewed` campaign with a required comment via `POST /api/v1/campaigns/{id}/return` (`require_role(UserRole.MANAGER)` + CSRF + `SELECT ... FOR UPDATE`), which clears the preview snapshot & assignments back to `draft`, persists return feedback on `campaigns`, writes `campaign.return` to `audit_log`, and requires a fresh preview before approval. Approved campaigns expose `GET /api/v1/campaigns/{id}/report.pdf` (pure-Python PDF 1.4 generator, zero new dependencies) summarizing budget, action totals, assumptions (`Assumed, not measured`), net gain (`Calculated scenario`), pinned model version, and approval metadata, logged as `campaign.report_export`.
+- **Roadmap 3 — CSV import preview (`apps/api/app/modules/batches/{ingest,router,upload_limit}.py`, `apps/web/src/components/forms/BatchUploadPanel.tsx`):** Analyst-only `POST /api/v1/batches/preview` streams bounded CSV uploads, checks `file_sha256` against `upload_batches` to flag exact repeat uploads, auto-suggests and applies column mappings to the strict Telco schema, runs `churnbrief_ml.validation.validate_dataframe`, and returns errors and sample rows with **zero DB writes**. Final submission (`POST /api/v1/batches` with optional `column_mapping`) still runs the existing strict validator before persisting or rejecting.
+- **Roadmap 4 — Customer segments (`apps/api/app/modules/batches/service.py`, `apps/api/app/modules/customers/{service,router}.py`, `apps/web/src/app/segments/page.tsx`, updated `/customers` and `/campaigns/new`):** `GET /api/v1/batches/{id}/segments` partitions completed batches into 6 named descriptive groups by contract type, tenure, and predicted risk tier, reporting group size, share, avg risk, and **Annualized revenue exposure**. Users can open exact matching customers in Customer Explorer (`min_tenure`, `max_tenure`, multi-contract filter) and analysts can click `Draft campaign` to carry batch, `min_probability`, and whitelisted eligibility rules into `/campaigns/new`.
+- **Roadmap 5 — Campaign outcome tracking (`apps/api/app/modules/campaigns/{models,outcomes,router}.py`, `apps/web/src/components/campaigns/CampaignOutcomesPanel.tsx`):** Approved campaigns support pilot outcome tracking (`POST /campaigns/{id}/outcomes/initialize`, `GET /campaigns/{id}/outcomes`, `PATCH /campaigns/{id}/outcomes/{outcome_id}`, `GET /campaigns/{id}/outcomes/export`). Initialization deterministically splits frozen assignments into `treatment` and `holdout` cohorts using a seeded RNG while preserving `campaign_id`, `model_version_id`, and `selection_run_id`. Holdout rows block outreach/acceptance edits (`422`) while recording follow-up churn so treatment vs. holdout churn rates and observed retention lift are calculated cleanly alongside static-benchmark disclaimers.
+
+### Roadmap 1: Campaign Comparison (first version)
+
+- **Duplicate campaign API (`POST /api/v1/campaigns/{id}/duplicate`):** Analyst-only endpoint (`require_role(UserRole.ANALYST)` + CSRF) that clones a campaign and its campaign-owned `CampaignAction` snapshots (cost, assumed save rate, capacity, eligibility — never live catalog defaults) into a new independent `draft` at `revision=1` on the same completed batch and logs `campaign.duplicate` with `source_campaign_id` in `audit_log`.
+- **Campaign comparison API (`GET /api/v1/campaigns/compare?left_id=...&right_id=...`):** Available to analysts and managers. Validates distinct IDs, verifies shared batch and pinned model version, and checks preview freshness (`ready`, `running`, `missing`, `stale`) against `preview_revision`, `selection_run_id`, `preview_totals`, canonical input SHA-256 hash, and completed batch prediction count. Returns specific `blocking_reasons` naming whichever campaign needs another preview when not comparable, or exact `Decimal` deltas (spend, remaining budget, targeted customers, expected saved customers, expected net gain), aligned per-action comparison rows with `assumptions_differ` detection, and frozen customer-reach overlap counts when comparable.
+- **Comparison & duplicate UI (`apps/web/src/app/campaigns/compare/page.tsx`, `apps/web/src/components/campaigns/CampaignComparisonView.tsx`, updated `/campaigns` and `/campaigns/[id]`):** Analysts can click `Duplicate to draft` on any campaign detail page or `Duplicate` from the campaigns list to branch an independent draft and jump straight to comparison. Both analysts and managers can select two campaigns from the list or `/campaigns/compare` selectors to review side-by-side spend, customers reached, overlap, assumptions, and action counts/net gain with `Assumed, not measured` and `Calculated scenario` labels from `labels.ts`, see missing/stale preview blockers naming the campaign that needs re-preview, and (for managers) click `Open to approve` on either ready campaign to complete approval through the existing flow.
+
+### Post-v1 maintenance
+
+- **Batch navigation.** Dashboard and Customer Explorer resolve explicit batch links by ID. A filtered batch listing locates the latest completed batch when the recent page contains no completed rows.
+- **Upload validation.** `TotalCharges` is limited to the maximum representable PostgreSQL `NUMERIC(10,2)` amount. Overflow returns the standard 422 validation report.
+- **Historical explanations.** The explanation service verifies and caches up to two retained model bundles on demand. It uses the batch's pinned version for all 22 SHAP factors. Keep older immutable bundles available for older profiles.
+- **Campaign preview and assignment paging.** At 100,000 or more potential customer-action pairs, preview returns HTTP 202 and Celery computes the current revision's selection. Beat retries undelivered requests and expired leases. An edit cancels the request and a stale worker attempt cannot replace a newer snapshot. The web client fetches campaign summaries and reads frozen assignments in pages through `GET /api/v1/campaigns/{id}/assignments`, with customer ID search and action filtering tied to the selection run. The detail API still supports inline assignments for existing callers.
 
 ### Available after P13
 
@@ -311,6 +335,60 @@ Skipped or deferred: ...
 Latest migration: <revision or none>
 Open questions or spec conflicts: ...
 ```
+
+### 2026-11-30, P14 roadmap release checks
+
+Built: Applied the configured pilot follow-up window to cohort churn rates and observed retention lift. Dated outcomes from pilot initialization through the deadline count toward the rates. Other records remain available in the list and CSV. The Windows CI browser smoke now includes `roadmap.spec.ts`. Updated the roadmap and agent prompt for release verification and named follow-ups.
+
+Commands run and results: Lint, the production build, and 58 ML, 66 API, and 6 web tests passed locally. All 9 Playwright tests passed with the CatBoost demo bundle. The dataset-free CI browser smoke passed all 7 tests with the generated Logistic Regression fixture. The outcome API test covers the deadline and earlier, later, and missing dates. See the CI workflow linked in the current status for the hosted result for the release commit.
+
+Skills and tools used: Git, PowerShell, uv, pnpm, PostgreSQL, Redis, Celery, Playwright, and the GitHub Actions API.
+
+Latest migration: `0003_roadmap_review_outcomes`.
+
+Open questions or spec conflicts: None.
+
+### 2026-11-30, Roadmap 2–5 (Manager review & reports, CSV import preview, Customer segments, Campaign outcome tracking)
+
+Built: Added Alembic migration `0003_roadmap_review_outcomes` (`campaigns` manager return & holdout columns + `campaign_outcomes` table) with zero new third-party dependencies. Implemented manager return with comment + pure-Python one-page PDF report (`pdf_report.py`), non-persisting CSV import preview with column mapping & SHA-256 repeat detection (`POST /api/v1/batches/preview` + mapped `POST /api/v1/batches`), named customer segments with Explorer tenure filters and campaign draft prefill (`GET /api/v1/batches/{id}/segments`, `/segments`), and pilot outcome tracking with seeded treatment/holdout split and formula-escaped CSV export (`outcomes.py`, `CampaignOutcomesPanel.tsx`). Regenerated OpenAPI `openapi.json` and `schema.d.ts`. Added backend integration tests (`test_campaigns_api.py`, `test_roadmap_batches_segments.py`), static checks (`scaffold.test.mjs`), and Playwright E2E coverage (`tests/e2e/roadmap.spec.ts`).
+
+Commands run and results: `gen-client` succeeded. `scripts/run.py migrate` upgraded local PostgreSQL to `0003_roadmap_review_outcomes` (and `test_migration_0003_downgrade_and_reupgrade` passed downgrade to `0002_campaign_preview_jobs` + re-upgrade). `lint` passed Ruff (`ml`, `apps/api`, `scripts`), ESLint, and TypeScript (`next typegen && tsc --noEmit`). `ml-test` passed 58/58, `web-test` passed 6/6, and `api-test` passed 66/66 against PostgreSQL 16 and Redis 7.4.11 (130 tests total). Production Next.js build + live Playwright E2E via `scripts/run.py up/down` passed `m2.spec.ts` (2/2), `m3.spec.ts` (3/3), and `roadmap.spec.ts` (2/2 covering segments -> Explorer -> campaign prefill -> manager return with comment -> edit & re-preview -> approve -> 1-page PDF download -> pilot outcome initialization & follow-up recording, plus CSV preview mapping + exact repeat upload warning + strict submission).
+
+Skills and tools used (and whether each was actually active): PowerShell, uv, pnpm, Alembic, PostgreSQL 16, Redis 7.4.11, Celery, Next.js production build, and local Playwright Test were active.
+
+Skipped or deferred: K-Means clustering option (noted in ROADMAP item 4 as a later option), break-even save rate follow-up (ROADMAP item 1), and hosted GitHub Actions verification.
+
+Latest migration: `0003_roadmap_review_outcomes`.
+
+Open questions or spec conflicts: None.
+
+### 2026-11-30, Roadmap 1: Campaign Comparison
+
+Built: Implemented Campaign Comparison (first version) across backend and frontend without adding a new DB migration. Added `POST /api/v1/campaigns/{id}/duplicate` (analyst-only, CSRF-protected, snapshots campaign-owned actions into an independent `draft`, writes `campaign.duplicate` audit entry) and `GET /api/v1/campaigns/compare` (validates shared batch, pinned model version, and preview freshness `ready|running|missing|stale`, returns `Decimal` deltas, aligned action rows with `assumptions_differ`, and SQL customer overlap counts). Regenerated `openapi.json` and `schema.d.ts`, extended `labels.ts`, `format.ts`, `client.ts`, and `queries.ts`, created `/campaigns/compare` (`app/campaigns/compare/page.tsx` + `components/campaigns/CampaignComparisonView.tsx`), and wired `Duplicate to draft`, `Compare`, and 2-row selection comparison into `/campaigns` and `/campaigns/[id]`. Added API integration tests in `apps/api/tests/test_campaigns_api.py`, static checks in `apps/web/tests/scaffold.test.mjs`, and Playwright E2E coverage in `apps/web/tests/e2e/m3.spec.ts`.
+
+Commands run and results: `gen-client` succeeded. `lint` passed Ruff (`ml`, `apps/api`, `scripts`), ESLint, and TypeScript (`next typegen && tsc --noEmit`). `ml-test` passed 58/58, `web-test` passed 6/6, and `api-test` passed 61/61 against local PostgreSQL 16 and Redis 7.4.11 (125 tests total). Production Next.js build via `scripts/run.py up` succeeded. Live Playwright E2E passed `m1.spec.ts` (2/2 on clean demo batch), `m2.spec.ts` (2/2), and `m3.spec.ts` (3/3, including the new Campaign Comparison test covering duplicate, independent edit, missing/stale blockers, side-by-side comparison labels, desktop/mobile overflow checks, and manager approval from comparison) and stopped cleanly via `scripts/run.py down`.
+
+Skills and tools used (and whether each was actually active): PowerShell, uv, pnpm, PostgreSQL 16, Redis 7.4.11, Celery, Next.js production build, and local Playwright Test were active.
+
+Skipped or deferred: Break-even save rate follow-up (noted as a follow-up in `docs/ROADMAP.md`) and hosted GitHub Actions verification.
+
+Latest migration: `0002_campaign_preview_jobs`.
+
+Open questions or spec conflicts: None.
+
+### 2026-11-30, post-v1 maintenance
+
+Built: Fixed deep links to older batches, aligned `TotalCharges` validation with database precision, restored full SHAP explanations from the pinned model bundle, and added recoverable background previews with paginated frozen assignments. Regenerated the API client. Corrected the current tag status after verifying the Git remote.
+
+Commands run and results: `gen-client`, `lint`, and the production Next.js build passed. `test` passed 58 ML, 59 API, and 6 web tests. All 6 Playwright tests passed in the isolated Windows stack. A live preview with 7,043 customers and 15 actions returned HTTP 202 and published 7,043 assignments through Redis and Celery. The first two pages returned 25 rows each in rank order. Upgrade, downgrade to `0001_baseline`, and re-upgrade passed in a temporary PostgreSQL schema. The configured loopback database was upgraded and verified at the new head.
+
+Skills and tools used: PowerShell, uv, pnpm, Alembic, PostgreSQL, Redis, Celery, and local Playwright Test were active.
+
+Skipped or deferred: Hosted CI verification.
+
+Latest migration: `0002_campaign_preview_jobs`.
+
+Open questions or spec conflicts: The original flow documents describe the synchronous preview. The requested performance change adds asynchronous execution for large requests with the existing campaign states and transactional approval rules. Canonical spec files remain as originally written.
 
 ### 2026-11-20, P13
 Built: Supervised `up/down`, UTF-8 MLflow training output on Windows, bounded multipart receive, CSV escaping and CRLF serialization, campaign authorization and CSRF integration coverage, browser approval/download coverage, Windows CI browser smoke, and `scripts/benchmark.py`. Updated the out-of-date README milestone and task-runner instructions. Created the local `v1.0.0` tag on the P13 commit.

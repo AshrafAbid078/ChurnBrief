@@ -141,6 +141,27 @@ test.describe("M1 End-to-End Flow", () => {
     ).toBeVisible();
     await expect(page.locator(".recharts-surface").first()).toBeVisible();
 
+    const demoBatchId = await page.getByLabel("Batch", { exact: true }).inputValue();
+    const recentBatchesRoute = (url: URL) =>
+      url.pathname === "/api/v1/batches" && url.searchParams.get("page_size") === "50";
+    await page.route(recentBatchesRoute, async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      await route.fulfill({
+        response,
+        json: { ...body, total: 51, items: body.items.filter((batch: { id: string }) => batch.id !== demoBatchId) },
+      });
+    });
+    await page.goto(`/dashboard?batch_id=${demoBatchId}`);
+    await expect(page.getByLabel("Batch", { exact: true })).toHaveValue(demoBatchId);
+    await expect(kpiRegion.getByText("7,043")).toBeVisible();
+    await page.goto(`/customers?batch_id=${demoBatchId}`);
+    await expect(page.getByLabel("Batch", { exact: true })).toHaveValue(demoBatchId);
+    await expect(page.getByText(/matching customers/i)).toBeVisible();
+    await page.unroute(recentBatchesRoute);
+    await page.goto("/dashboard?view=summary");
+    await expect(kpiRegion.getByText("7,043")).toBeVisible();
+
     if (screenshotDir) {
       fs.mkdirSync(screenshotDir, { recursive: true });
       await page.screenshot({

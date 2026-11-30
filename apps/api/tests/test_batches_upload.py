@@ -303,12 +303,16 @@ def test_upload_validation_failures_persist_batch_and_escape_error_csv(upload_en
     csv_empty = b""
     csv_zero_rows = _make_csv_bytes([], header=_VALID_HEADER)
     csv_bad_utf8 = b"\xff\xfe\x00\x00"
+    oversized_charge = [*_VALID_ROW_1[:-1], "100000000.00"]
+    csv_oversized_charge = _make_csv_bytes([oversized_charge], header=_VALID_HEADER)
 
     with TestClient(app) as client:
         csrf = _login(client)
         headers = {"X-CSRF-Token": csrf, "Origin": "http://localhost:3000"}
 
-        for payload in (csv_bad_105, csv_dup_ids, csv_empty, csv_zero_rows, csv_bad_utf8):
+        for payload in (
+            csv_bad_105, csv_dup_ids, csv_empty, csv_zero_rows, csv_bad_utf8, csv_oversized_charge,
+        ):
             resp = client.post(
                 "/api/v1/batches",
                 files={"file": ("bad.csv", payload, "text/csv")},
@@ -317,6 +321,8 @@ def test_upload_validation_failures_persist_batch_and_escape_error_csv(upload_en
             assert resp.status_code == 422
             err = resp.json()["error"]
             assert err["code"] == "VALIDATION_ERROR"
+            if payload == csv_oversized_charge:
+                assert err["details"]["errors"][0]["column"] == "TotalCharges"
             batch_id = uuid.UUID(err["details"]["batch_id"])
             with session_factory() as db:
                 batch = db.get(UploadBatch, batch_id)

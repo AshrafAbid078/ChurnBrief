@@ -2,21 +2,23 @@
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import logging
 import uuid
 from collections import defaultdict
 from collections.abc import Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import delete, func, insert, select
+from sqlalchemy import case, delete, func, insert, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app.core.audit import write_audit_log
+from app.core.config import Settings
 from app.core.csv_utils import render_csv_rows
 from app.core.errors import AppError, ErrorCode
 from app.modules.auth.models import User
@@ -39,6 +41,11 @@ from app.modules.campaigns.optimizer import (
     quantize_saved_customers,
     run_greedy_selection,
 )
+from app.modules.campaigns.pdf_report import (
+    ApprovedCampaignPdfData,
+    PdfActionRow,
+    build_approved_campaign_pdf,
+)
 from app.modules.campaigns.schemas import (
     ActionCatalogCreateRequest,
     ActionCatalogItemResponse,
@@ -47,20 +54,35 @@ from app.modules.campaigns.schemas import (
     CampaignActionResponse,
     CampaignActionSummaryItem,
     CampaignApproveRequest,
+    CampaignAssignmentPage,
     CampaignAssignmentResponse,
+    CampaignComparisonActionMetrics,
+    CampaignComparisonActionRow,
+    CampaignComparisonDeltaResponse,
+    CampaignComparisonOverlapResponse,
+    CampaignComparisonResponse,
+    CampaignComparisonSideResponse,
     CampaignDetailResponse,
+    CampaignDuplicateRequest,
     CampaignListItemResponse,
     CampaignListResponse,
     CampaignPreviewTotalsResponse,
+    CampaignReturnRequest,
     CampaignStatus,
     CampaignWriteRequest,
+    ComparisonPreviewState,
 )
 from app.modules.customers.models import Customer, Prediction
 from app.modules.scoring.service import count_batch_predictions
+from app.workers.dispatcher import enqueue_campaign_preview
 
 logger = logging.getLogger(__name__)
 
 _BULK_INSERT_CHUNK = 1000
+_BACKGROUND_PAIR_THRESHOLD = 100_000
+_PREVIEW_LEASE = timedelta(minutes=5)
+_PREVIEW_RETRY_DELAY = timedelta(seconds=30)
+_MAX_PREVIEW_ATTEMPTS = 3
 
 
 def _fmt_dec(value: Decimal, places: int) -> str:
@@ -317,7 +339,84 @@ def _parse_preview_totals(raw: dict[str, Any] | None) -> CampaignPreviewTotalsRe
     )
 
 
-def _build_campaign_detail(db: Session, campaign: Campaign) -> CampaignDetailResponse:
+def _assignment_response(
+    assignment: CampaignAssignment, external_id: str, action: CampaignAction
+) -> CampaignAssignmentResponse:
+    return CampaignAssignmentResponse(
+        id=assignment.id,
+        selection_run_id=assignment.selection_run_id,
+        customer_id=assignment.customer_id,
+        customer_external_id=external_id,
+        campaign_action_id=assignment.campaign_action_id,
+        action_name=action.name,
+        probability=float(assignment.probability),
+        assumed_save_rate=float(action.assumed_save_rate),
+        customer_value=float(assignment.customer_value),
+        expected_gain=float(assignment.expected_gain),
+        cost=float(assignment.cost),
+        rank=assignment.rank,
+    )
+
+
+def list_campaign_assignments(
+    db: Session,
+    *,
+    campaign_id: uuid.UUID,
+    selection_run_id: uuid.UUID,
+    page: int,
+    page_size: int,
+    search: str | None,
+    action_id: uuid.UUID | None,
+) -> CampaignAssignmentPage:
+    """Read one page and count from the requested frozen snapshot."""
+    campaign = db.execute(
+        select(Campaign).where(Campaign.id == campaign_id).with_for_update(read=True)
+    ).scalar_one_or_none()
+    if campaign is None:
+        raise AppError(status_code=404, code=ErrorCode.NOT_FOUND, message="Campaign not found")
+    if campaign.selection_run_id != selection_run_id:
+        raise AppError(
+            status_code=409,
+            code=ErrorCode.CONFLICT,
+            message="Campaign assignments changed. Reload the campaign to view the preview.",
+        )
+
+    filters = [
+        CampaignAssignment.campaign_id == campaign_id,
+        CampaignAssignment.selection_run_id == selection_run_id,
+    ]
+    if search and search.strip():
+        filters.append(func.strpos(func.lower(Customer.external_id), search.strip().lower()) > 0)
+    if action_id is not None:
+        filters.append(CampaignAssignment.campaign_action_id == action_id)
+    total = db.scalar(
+        select(func.count(CampaignAssignment.id))
+        .join(Customer, Customer.id == CampaignAssignment.customer_id)
+        .where(*filters)
+    )
+    rows = db.execute(
+        select(CampaignAssignment, Customer.external_id, CampaignAction)
+        .join(Customer, Customer.id == CampaignAssignment.customer_id)
+        .join(CampaignAction, CampaignAction.id == CampaignAssignment.campaign_action_id)
+        .where(*filters)
+        .order_by(CampaignAssignment.rank)
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).all()
+    return CampaignAssignmentPage(
+        items=[
+            _assignment_response(assignment, external_id, action)
+            for assignment, external_id, action in rows
+        ],
+        total=int(total or 0),
+        page=page,
+        page_size=page_size,
+    )
+
+
+def _build_campaign_detail(
+    db: Session, campaign: Campaign, *, include_assignments: bool = True
+) -> CampaignDetailResponse:
     batch = db.execute(
         select(UploadBatch).where(UploadBatch.id == campaign.batch_id)
     ).scalar_one()
@@ -330,6 +429,8 @@ def _build_campaign_detail(db: Session, campaign: Campaign) -> CampaignDetailRes
     user_ids = {campaign.created_by}
     if campaign.approved_by is not None:
         user_ids.add(campaign.approved_by)
+    if campaign.returned_by is not None:
+        user_ids.add(campaign.returned_by)
     users = db.execute(select(User).where(User.id.in_(user_ids))).scalars().all()
     user_emails = {u.id: u.email for u in users}
 
@@ -342,32 +443,22 @@ def _build_campaign_detail(db: Session, campaign: Campaign) -> CampaignDetailRes
         .scalars()
         .all()
     )
-    action_map = {a.id: a for a in actions}
-
-    assignment_rows = db.execute(
-        select(CampaignAssignment, Customer.external_id)
-        .join(Customer, Customer.id == CampaignAssignment.customer_id)
-        .where(CampaignAssignment.campaign_id == campaign.id)
-        .order_by(CampaignAssignment.rank.asc())
-    ).all()
-
-    assignments_out = [
-        CampaignAssignmentResponse(
-            id=assignment.id,
-            selection_run_id=assignment.selection_run_id,
-            customer_id=assignment.customer_id,
-            customer_external_id=external_id,
-            campaign_action_id=assignment.campaign_action_id,
-            action_name=action_map[assignment.campaign_action_id].name,
-            probability=float(assignment.probability),
-            assumed_save_rate=float(action_map[assignment.campaign_action_id].assumed_save_rate),
-            customer_value=float(assignment.customer_value),
-            expected_gain=float(assignment.expected_gain),
-            cost=float(assignment.cost),
-            rank=assignment.rank,
-        )
-        for assignment, external_id in assignment_rows
-    ]
+    assignments_out = []
+    if include_assignments and campaign.selection_run_id is not None:
+        assignment_rows = db.execute(
+            select(CampaignAssignment, Customer.external_id, CampaignAction)
+            .join(Customer, Customer.id == CampaignAssignment.customer_id)
+            .join(CampaignAction, CampaignAction.id == CampaignAssignment.campaign_action_id)
+            .where(
+                CampaignAssignment.campaign_id == campaign.id,
+                CampaignAssignment.selection_run_id == campaign.selection_run_id,
+            )
+            .order_by(CampaignAssignment.rank)
+        ).all()
+        assignments_out = [
+            _assignment_response(assignment, external_id, action)
+            for assignment, external_id, action in assignment_rows
+        ]
 
     return CampaignDetailResponse(
         id=campaign.id,
@@ -391,8 +482,24 @@ def _build_campaign_detail(db: Session, campaign: Campaign) -> CampaignDetailRes
         revision=campaign.revision,
         preview_revision=campaign.preview_revision,
         preview_input_hash=campaign.preview_input_hash,
+        preview_job_id=campaign.preview_job_id,
+        preview_job_error=campaign.preview_job_error,
         selection_run_id=campaign.selection_run_id,
         approved_input_hash=campaign.approved_input_hash,
+        returned_by=campaign.returned_by,
+        returned_by_email=(
+            user_emails.get(campaign.returned_by)
+            if campaign.returned_by is not None
+            else None
+        ),
+        returned_at=campaign.returned_at,
+        return_comment=campaign.return_comment,
+        return_revision=campaign.return_revision,
+        holdout_rate=(
+            float(campaign.holdout_rate) if campaign.holdout_rate is not None else None
+        ),
+        holdout_seed=campaign.holdout_seed,
+        followup_window_days=campaign.followup_window_days,
         created_at=campaign.created_at,
         approved_at=campaign.approved_at,
         archived_at=campaign.archived_at,
@@ -575,13 +682,17 @@ def list_campaigns(
                 created_at=campaign.created_at,
                 approved_at=campaign.approved_at,
                 archived_at=campaign.archived_at,
+                returned_at=campaign.returned_at,
+                return_comment=campaign.return_comment,
             )
         )
 
     return CampaignListResponse(items=items, total=total, page=page, page_size=page_size)
 
 
-def get_campaign_detail(db: Session, *, campaign_id: uuid.UUID) -> CampaignDetailResponse:
+def get_campaign_detail(
+    db: Session, *, campaign_id: uuid.UUID, include_assignments: bool = True
+) -> CampaignDetailResponse:
     """Fetch full details for one campaign including frozen actions and assignments."""
     campaign = db.execute(
         select(Campaign).where(Campaign.id == campaign_id)
@@ -593,7 +704,7 @@ def get_campaign_detail(db: Session, *, campaign_id: uuid.UUID) -> CampaignDetai
             message="Campaign not found",
             details={"campaign_id": str(campaign_id)},
         )
-    return _build_campaign_detail(db, campaign)
+    return _build_campaign_detail(db, campaign, include_assignments=include_assignments)
 
 
 def create_campaign(
@@ -710,6 +821,7 @@ def update_campaign(
     campaign.preview_input_hash = None
     campaign.selection_run_id = None
     campaign.preview_totals = None
+    _clear_preview_job(campaign)
 
     for snap in action_snapshots:
         db.add(
@@ -743,31 +855,170 @@ def update_campaign(
     return _build_campaign_detail(db, campaign)
 
 
-def preview_campaign(
-    db: Session,
-    *,
-    campaign_id: uuid.UUID,
-    user: User,
-) -> CampaignDetailResponse:
-    """Run deterministic greedy selection and freeze assignments + input hash in one transaction."""
-    campaign = db.execute(
-        select(Campaign).where(Campaign.id == campaign_id).with_for_update()
-    ).scalar_one_or_none()
+def _clear_preview_job(campaign: Campaign, *, error: str | None = None) -> None:
+    campaign.preview_job_id = None
+    campaign.preview_job_user_id = None
+    campaign.preview_job_due_at = None
+    campaign.preview_job_attempt = 0
+    campaign.preview_job_error = error
+
+
+def _require_previewable_campaign(
+    db: Session, campaign_id: uuid.UUID, *, lock: bool = True
+) -> Campaign:
+    query = select(Campaign).where(Campaign.id == campaign_id)
+    if lock:
+        query = query.with_for_update().execution_options(populate_existing=True)
+    campaign = db.execute(query).scalar_one_or_none()
     if campaign is None:
-        raise AppError(
-            status_code=404,
-            code=ErrorCode.NOT_FOUND,
-            message="Campaign not found",
-            details={"campaign_id": str(campaign_id)},
-        )
+        raise AppError(status_code=404, code=ErrorCode.NOT_FOUND, message="Campaign not found")
     if campaign.status in {"approved", "archived"}:
         raise AppError(
             status_code=409,
             code=ErrorCode.CONFLICT,
             message="Approved or archived campaigns cannot be re-previewed",
-            details={"campaign_id": str(campaign_id), "status": campaign.status},
+        )
+    return campaign
+
+
+def request_campaign_preview(
+    db: Session,
+    *,
+    campaign_id: uuid.UUID,
+    user: User,
+    settings: Settings,
+    include_assignments: bool,
+) -> tuple[bool, CampaignDetailResponse]:
+    """Calculate small previews inline and durably queue larger jobs."""
+    campaign = _require_previewable_campaign(db, campaign_id)
+    if campaign.preview_job_id is not None:
+        return True, _build_campaign_detail(db, campaign, include_assignments=False)
+
+    batch, _ = _resolve_completed_batch(
+        db, batch_id=campaign.batch_id, error_status=409, error_code=ErrorCode.CONFLICT
+    )
+    action_count = db.scalar(
+        select(func.count(CampaignAction.id)).where(CampaignAction.campaign_id == campaign_id)
+    )
+    if (batch.row_count or 0) * (action_count or 0) < _BACKGROUND_PAIR_THRESHOLD:
+        return False, preview_campaign(
+            db, campaign_id=campaign_id, user_id=user.id, include_assignments=include_assignments
         )
 
+    job_id = uuid.uuid4()
+    campaign.preview_job_id = job_id
+    campaign.preview_job_user_id = user.id
+    campaign.preview_job_due_at = datetime.now(UTC)
+    campaign.preview_job_attempt = 0
+    campaign.preview_job_error = None
+    write_audit_log(
+        db,
+        user_id=user.id,
+        action="campaign.preview_requested",
+        entity_type="campaign",
+        entity_id=str(campaign_id),
+        payload={"revision": campaign.revision, "job_id": str(job_id)},
+    )
+    db.commit()
+    enqueue_campaign_preview(campaign_id, job_id, settings=settings)
+    db.refresh(campaign)
+    return True, _build_campaign_detail(db, campaign, include_assignments=False)
+
+
+def run_pending_campaign_preview(
+    db: Session, *, campaign_id: uuid.UUID, job_id: uuid.UUID
+) -> None:
+    """Claim a job once per lease and let only the current attempt publish the snapshot."""
+    campaign = db.execute(
+        select(Campaign).where(Campaign.id == campaign_id).with_for_update()
+    ).scalar_one_or_none()
+    now = datetime.now(UTC)
+    if (
+        campaign is None
+        or campaign.preview_job_id != job_id
+        or campaign.preview_job_due_at is None
+        or campaign.preview_job_due_at > now
+        or campaign.preview_job_user_id is None
+    ):
+        return
+    if campaign.preview_job_attempt >= _MAX_PREVIEW_ATTEMPTS:
+        _clear_preview_job(campaign, error="Campaign preview timed out. Run preview again.")
+        db.commit()
+        return
+
+    user_id = campaign.preview_job_user_id
+    attempt = campaign.preview_job_attempt + 1
+    campaign.preview_job_attempt = attempt
+    campaign.preview_job_due_at = now + _PREVIEW_LEASE
+    db.commit()
+    try:
+        preview_campaign(
+            db,
+            campaign_id=campaign_id,
+            user_id=user_id,
+            include_assignments=False,
+            job_claim=(job_id, attempt),
+        )
+    except Exception as exc:
+        db.rollback()
+        campaign = db.execute(
+            select(Campaign).where(Campaign.id == campaign_id).with_for_update()
+        ).scalar_one_or_none()
+        if campaign and (
+            campaign.preview_job_id, campaign.preview_job_attempt
+        ) == (job_id, attempt):
+            message = exc.message if isinstance(exc, AppError) else (
+                "Campaign preview failed. Run preview again."
+            )
+            _clear_preview_job(campaign, error=message)
+            db.commit()
+            logger.warning(
+                "Campaign preview failed campaign_id=%s job_id=%s error=%s",
+                campaign_id, job_id, type(exc).__name__,
+            )
+
+
+def dispatch_due_campaign_previews(db: Session, *, settings: Settings) -> int:
+    """Recover queued or expired preview jobs when broker dispatch or a worker failed."""
+    jobs = db.execute(
+        select(Campaign.id, Campaign.preview_job_id)
+        .where(Campaign.preview_job_due_at <= datetime.now(UTC) - _PREVIEW_RETRY_DELAY)
+        .order_by(Campaign.preview_job_due_at)
+        .limit(100)
+    ).all()
+    db.rollback()
+    return sum(
+        enqueue_campaign_preview(campaign_id, job_id, settings=settings)
+        for campaign_id, job_id in jobs if job_id is not None
+    )
+
+
+def _check_preview_claim(
+    campaign: Campaign, job_claim: tuple[uuid.UUID, int] | None
+) -> None:
+    active = (campaign.preview_job_id, campaign.preview_job_attempt)
+    if (job_claim is None and active[0] is not None) or (
+        job_claim is not None and job_claim != active
+    ):
+        raise AppError(
+            status_code=409,
+            code=ErrorCode.CONFLICT,
+            message="Campaign preview request has changed",
+        )
+
+
+def preview_campaign(
+    db: Session,
+    *,
+    campaign_id: uuid.UUID,
+    user_id: uuid.UUID,
+    include_assignments: bool,
+    job_claim: tuple[uuid.UUID, int] | None = None,
+) -> CampaignDetailResponse:
+    """Calculate and atomically freeze the preview for the same campaign revision."""
+    campaign = _require_previewable_campaign(db, campaign_id, lock=job_claim is None)
+    _check_preview_claim(campaign, job_claim)
+    revision = campaign.revision
     batch, mv = _resolve_completed_batch(
         db,
         batch_id=campaign.batch_id,
@@ -843,23 +1094,31 @@ def preview_campaign(
             )
         )
 
+    params = OptimizationParams(
+        budget=Decimal(campaign.budget),
+        margin=Decimal(campaign.margin),
+        horizon_months=int(campaign.horizon_months),
+        min_probability=Decimal(campaign.min_probability),
+    )
+    input_hash = compute_canonical_input_hash(campaign=campaign, actions=actions, model_version=mv)
+    model_version = mv.version
+    if job_claim is not None:
+        # Release the read transaction while CPU work runs so edits can proceed.
+        db.expunge_all()
+        db.rollback()
     result = run_greedy_selection(
         customers=candidates,
         actions=action_specs,
-        params=OptimizationParams(
-            budget=Decimal(campaign.budget),
-            margin=Decimal(campaign.margin),
-            horizon_months=int(campaign.horizon_months),
-            min_probability=Decimal(campaign.min_probability),
-        ),
+        params=params,
     )
 
+    if job_claim is not None:
+        campaign = _require_previewable_campaign(db, campaign_id)
+        _check_preview_claim(campaign, job_claim)
+        if campaign.revision != revision:
+            raise AppError(status_code=409, code=ErrorCode.CONFLICT, message="Campaign was edited")
+
     selection_run_id = uuid.uuid4()
-    input_hash = compute_canonical_input_hash(
-        campaign=campaign,
-        actions=actions,
-        model_version=mv,
-    )
 
     db.execute(delete(CampaignAssignment).where(CampaignAssignment.campaign_id == campaign.id))
     db.flush()
@@ -909,10 +1168,11 @@ def preview_campaign(
     campaign.preview_input_hash = input_hash
     campaign.selection_run_id = selection_run_id
     campaign.preview_totals = preview_totals
+    _clear_preview_job(campaign)
 
     write_audit_log(
         db,
-        user_id=user.id,
+        user_id=user_id,
         action="campaign.preview",
         entity_type="campaign",
         entity_id=str(campaign.id),
@@ -932,9 +1192,9 @@ def preview_campaign(
         campaign.id,
         campaign.revision,
         preview_totals["targeted_customers"],
-        mv.version,
+        model_version,
     )
-    return _build_campaign_detail(db, campaign)
+    return _build_campaign_detail(db, campaign, include_assignments=include_assignments)
 
 
 def approve_campaign(
@@ -943,6 +1203,7 @@ def approve_campaign(
     campaign_id: uuid.UUID,
     user: User,
     payload: CampaignApproveRequest | None = None,
+    include_assignments: bool = True,
 ) -> CampaignDetailResponse:
     """Atomically approve a previewed campaign under SELECT ... FOR UPDATE."""
     campaign = db.execute(
@@ -961,6 +1222,12 @@ def approve_campaign(
             code=ErrorCode.CONFLICT,
             message="Campaign is already approved",
             details={"campaign_id": str(campaign_id), "status": campaign.status},
+        )
+    if campaign.preview_job_id is not None:
+        raise AppError(
+            status_code=409,
+            code=ErrorCode.CONFLICT,
+            message="Campaign preview is still running. Refresh before approving.",
         )
     if campaign.status != "previewed":
         raise AppError(
@@ -1138,7 +1405,7 @@ def approve_campaign(
         campaign.revision,
         mv.version,
     )
-    return _build_campaign_detail(db, campaign)
+    return _build_campaign_detail(db, campaign, include_assignments=include_assignments)
 
 
 def archive_campaign(
@@ -1146,6 +1413,7 @@ def archive_campaign(
     *,
     campaign_id: uuid.UUID,
     user: User,
+    include_assignments: bool = True,
 ) -> CampaignDetailResponse:
     """Archive an approved campaign (only approved -> archived is permitted)."""
     campaign = db.execute(
@@ -1178,7 +1446,7 @@ def archive_campaign(
     )
     db.commit()
     db.refresh(campaign)
-    return _build_campaign_detail(db, campaign)
+    return _build_campaign_detail(db, campaign, include_assignments=include_assignments)
 
 
 def export_campaign_csv(
@@ -1338,3 +1606,718 @@ def export_campaign_csv(
     content = render_csv_rows(["Assumption / Metadata Field", "Value", "Evidence Label"], csv_rows)
     filename = f"campaign-{campaign.id}-approved.csv"
     return filename, content
+
+
+def return_campaign(
+    db: Session,
+    *,
+    campaign_id: uuid.UUID,
+    user: User,
+    payload: CampaignReturnRequest,
+    include_assignments: bool = False,
+) -> CampaignDetailResponse:
+    """Return a previewed campaign with a manager comment, clearing the preview snapshot."""
+    campaign = db.execute(
+        select(Campaign).where(Campaign.id == campaign_id).with_for_update()
+    ).scalar_one_or_none()
+    if campaign is None:
+        raise AppError(
+            status_code=404,
+            code=ErrorCode.NOT_FOUND,
+            message="Campaign not found",
+            details={"campaign_id": str(campaign_id)},
+        )
+    if campaign.preview_job_id is not None:
+        raise AppError(
+            status_code=409,
+            code=ErrorCode.CONFLICT,
+            message="Campaign preview is still running. Refresh before returning.",
+        )
+    if campaign.status != "previewed":
+        raise AppError(
+            status_code=409,
+            code=ErrorCode.CONFLICT,
+            message="Only previewed campaigns can be returned for revision",
+            details={"campaign_id": str(campaign_id), "status": campaign.status},
+        )
+    if payload.revision is not None and payload.revision != campaign.revision:
+        raise AppError(
+            status_code=409,
+            code=ErrorCode.CONFLICT,
+            message="Campaign revision changed since preview; refresh before returning",
+            details={
+                "expected_revision": payload.revision,
+                "current_revision": campaign.revision,
+            },
+        )
+
+    prior_selection_run_id = campaign.selection_run_id
+    prior_hash = campaign.preview_input_hash
+
+    db.execute(delete(CampaignAssignment).where(CampaignAssignment.campaign_id == campaign.id))
+    db.flush()
+
+    campaign.status = "draft"
+    campaign.preview_revision = None
+    campaign.preview_input_hash = None
+    campaign.selection_run_id = None
+    campaign.preview_totals = None
+    _clear_preview_job(campaign)
+    campaign.returned_by = user.id
+    campaign.returned_at = datetime.now(UTC)
+    campaign.return_comment = payload.comment
+    campaign.return_revision = campaign.revision
+
+    write_audit_log(
+        db,
+        user_id=user.id,
+        action="campaign.return",
+        entity_type="campaign",
+        entity_id=str(campaign.id),
+        payload={
+            "revision": campaign.revision,
+            "comment": payload.comment,
+            "prior_selection_run_id": (
+                str(prior_selection_run_id) if prior_selection_run_id else None
+            ),
+            "prior_preview_input_hash": prior_hash,
+        },
+    )
+    db.commit()
+    db.refresh(campaign)
+    logger.info(
+        "Campaign returned by manager campaign_id=%s revision=%s",
+        campaign.id,
+        campaign.revision,
+    )
+    return _build_campaign_detail(db, campaign, include_assignments=include_assignments)
+
+
+def export_campaign_pdf_report(
+    db: Session,
+    *,
+    campaign_id: uuid.UUID,
+    user: User,
+) -> tuple[str, bytes]:
+    """Generate a one-page PDF report from an approved campaign snapshot."""
+    campaign = db.execute(
+        select(Campaign).where(Campaign.id == campaign_id)
+    ).scalar_one_or_none()
+    if campaign is None:
+        raise AppError(
+            status_code=404,
+            code=ErrorCode.NOT_FOUND,
+            message="Campaign not found",
+            details={"campaign_id": str(campaign_id)},
+        )
+    if campaign.status != "approved":
+        raise AppError(
+            status_code=409,
+            code=ErrorCode.CONFLICT,
+            message="One-page PDF reports can only be generated for approved campaigns",
+            details={"campaign_id": str(campaign_id), "status": campaign.status},
+        )
+
+    batch = db.execute(
+        select(UploadBatch).where(UploadBatch.id == campaign.batch_id)
+    ).scalar_one()
+    mv = (
+        db.execute(select(ModelVersion).where(ModelVersion.id == batch.model_version_id))
+        .scalar_one_or_none()
+        if batch.model_version_id is not None
+        else None
+    )
+    approver = (
+        db.execute(select(User).where(User.id == campaign.approved_by)).scalar_one_or_none()
+        if campaign.approved_by is not None
+        else None
+    )
+    actions = list(
+        db.execute(
+            select(CampaignAction)
+            .where(CampaignAction.campaign_id == campaign.id)
+            .order_by(CampaignAction.name.asc(), CampaignAction.id.asc())
+        )
+        .scalars()
+        .all()
+    )
+    assignments = list(
+        db.execute(
+            select(CampaignAssignment)
+            .where(CampaignAssignment.campaign_id == campaign.id)
+            .order_by(CampaignAssignment.rank.asc())
+        )
+        .scalars()
+        .all()
+    )
+    totals = _compute_totals_from_stored_rows(
+        budget=Decimal(campaign.budget),
+        actions=actions,
+        assignments=assignments,
+    )
+
+    pdf_actions = [
+        PdfActionRow(
+            name=str(item["name"]),
+            cost_per_customer=str(item["cost_per_customer"]),
+            assumed_save_rate=str(item["assumed_save_rate"]),
+            targeted_customers=int(item["targeted_customers"]),
+            total_cost=str(item["total_cost"]),
+            expected_net_gain=str(item["expected_net_gain"]),
+        )
+        for item in totals["by_action"]
+    ]
+    pdf_bytes = build_approved_campaign_pdf(
+        ApprovedCampaignPdfData(
+            campaign_id=str(campaign.id),
+            campaign_name=campaign.name,
+            batch_filename=batch.filename,
+            model_version=mv.version if mv is not None else "unknown",
+            revision=campaign.revision,
+            approved_by_email=approver.email if approver is not None else "unknown",
+            approved_at_utc=campaign.approved_at.isoformat() if campaign.approved_at else "",
+            approved_input_hash=campaign.approved_input_hash or "",
+            budget=_fmt_dec(Decimal(campaign.budget), 2),
+            total_cost=str(totals["total_cost"]),
+            remaining_budget=str(totals["remaining_budget"]),
+            targeted_customers=int(totals["targeted_customers"]),
+            expected_saved_customers=str(totals["expected_saved_customers"]),
+            expected_net_gain=str(totals["expected_net_gain"]),
+            margin=_fmt_dec(Decimal(campaign.margin), 3),
+            horizon_months=campaign.horizon_months,
+            min_probability=_fmt_dec(Decimal(campaign.min_probability), 3),
+            assumptions_note=campaign.assumptions_note or "",
+            actions=pdf_actions,
+        )
+    )
+
+    write_audit_log(
+        db,
+        user_id=user.id,
+        action="campaign.report_export",
+        entity_type="campaign",
+        entity_id=str(campaign.id),
+        payload={
+            "format": "pdf",
+            "revision": campaign.revision,
+            "model_version": mv.version if mv is not None else None,
+            "approved_input_hash": campaign.approved_input_hash,
+        },
+    )
+    db.commit()
+    return f"campaign-{campaign.id}-approved-summary.pdf", pdf_bytes
+
+
+def _default_duplicate_name(source_name: str) -> str:
+    suffix = " (Copy)"
+    max_base = 200 - len(suffix)
+    base = source_name.strip()[:max_base].rstrip()
+    return f"{base}{suffix}" if base else "Campaign (Copy)"
+
+
+def duplicate_campaign(
+    db: Session,
+    *,
+    campaign_id: uuid.UUID,
+    user: User,
+    payload: CampaignDuplicateRequest | None = None,
+    include_assignments: bool = False,
+) -> CampaignDetailResponse:
+    """Duplicate an existing campaign and its action snapshots into a new independent draft."""
+    source = db.execute(
+        select(Campaign).where(Campaign.id == campaign_id)
+    ).scalar_one_or_none()
+    if source is None:
+        raise AppError(
+            status_code=404,
+            code=ErrorCode.NOT_FOUND,
+            message="Campaign not found",
+            details={"campaign_id": str(campaign_id)},
+        )
+
+    batch, mv = _resolve_completed_batch(
+        db,
+        batch_id=source.batch_id,
+        error_status=409,
+        error_code=ErrorCode.CONFLICT,
+    )
+
+    source_actions = (
+        db.execute(
+            select(CampaignAction)
+            .where(CampaignAction.campaign_id == source.id)
+            .order_by(CampaignAction.name.asc(), CampaignAction.id.asc())
+        )
+        .scalars()
+        .all()
+    )
+    if not source_actions:
+        raise AppError(
+            status_code=409,
+            code=ErrorCode.CONFLICT,
+            message="Source campaign has no actions to duplicate",
+            details={"campaign_id": str(campaign_id)},
+        )
+
+    copy_name = (
+        payload.name
+        if payload is not None and payload.name is not None
+        else _default_duplicate_name(source.name)
+    )
+
+    new_campaign = Campaign(
+        name=copy_name,
+        batch_id=batch.id,
+        created_by=user.id,
+        status="draft",
+        budget=source.budget,
+        margin=source.margin,
+        horizon_months=source.horizon_months,
+        min_probability=source.min_probability,
+        assumptions_note=source.assumptions_note,
+        revision=1,
+    )
+    db.add(new_campaign)
+    db.flush()
+
+    for action in source_actions:
+        db.add(
+            CampaignAction(
+                campaign_id=new_campaign.id,
+                catalog_action_id=action.catalog_action_id,
+                name=action.name,
+                cost_per_customer=action.cost_per_customer,
+                assumed_save_rate=action.assumed_save_rate,
+                eligibility=copy.deepcopy(list(action.eligibility)),
+                max_customers=action.max_customers,
+            )
+        )
+
+    write_audit_log(
+        db,
+        user_id=user.id,
+        action="campaign.duplicate",
+        entity_type="campaign",
+        entity_id=str(new_campaign.id),
+        payload={
+            "source_campaign_id": str(source.id),
+            "batch_id": str(batch.id),
+            "model_version": mv.version,
+            "revision": 1,
+            "budget": _fmt_dec(Decimal(new_campaign.budget), 2),
+            "action_count": len(source_actions),
+        },
+    )
+    db.commit()
+    db.refresh(new_campaign)
+    return _build_campaign_detail(db, new_campaign, include_assignments=include_assignments)
+
+
+def _evaluate_comparison_side(
+    db: Session, campaign: Campaign
+) -> tuple[
+    CampaignComparisonSideResponse,
+    UploadBatch,
+    ModelVersion | None,
+    list[CampaignAction],
+]:
+    batch = db.execute(
+        select(UploadBatch).where(UploadBatch.id == campaign.batch_id)
+    ).scalar_one()
+    mv = (
+        db.execute(select(ModelVersion).where(ModelVersion.id == batch.model_version_id))
+        .scalar_one_or_none()
+        if batch.model_version_id is not None
+        else None
+    )
+
+    user_ids = {campaign.created_by}
+    if campaign.approved_by is not None:
+        user_ids.add(campaign.approved_by)
+    if campaign.returned_by is not None:
+        user_ids.add(campaign.returned_by)
+    users = db.execute(select(User).where(User.id.in_(user_ids))).scalars().all()
+    user_emails = {u.id: u.email for u in users}
+
+    actions = list(
+        db.execute(
+            select(CampaignAction)
+            .where(CampaignAction.campaign_id == campaign.id)
+            .order_by(CampaignAction.name.asc(), CampaignAction.id.asc())
+        )
+        .scalars()
+        .all()
+    )
+
+    preview_state: ComparisonPreviewState
+    needs_preview: bool
+    preview_issue: str | None
+
+    if campaign.preview_job_id is not None:
+        preview_state = "running"
+        needs_preview = False
+        preview_issue = "Preview is currently running in the background."
+    elif batch.status != "completed" or mv is None:
+        preview_state = "stale"
+        needs_preview = True
+        preview_issue = "Batch is not completed with a pinned model version."
+    elif (
+        campaign.preview_totals is None
+        or campaign.selection_run_id is None
+        or campaign.preview_revision is None
+        or not campaign.preview_input_hash
+    ):
+        if campaign.preview_job_error:
+            preview_state = "stale"
+            needs_preview = True
+            preview_issue = f"Last preview failed: {campaign.preview_job_error}"
+        elif campaign.revision > 1:
+            preview_state = "stale"
+            needs_preview = True
+            preview_issue = (
+                f"Edited at revision {campaign.revision}; prior preview was cleared "
+                "and must be run again."
+            )
+        else:
+            preview_state = "missing"
+            needs_preview = True
+            preview_issue = "No completed preview yet; run preview first."
+    else:
+        current_hash = compute_canonical_input_hash(
+            campaign=campaign, actions=actions, model_version=mv
+        )
+        scored_count = count_batch_predictions(
+            db, batch_id=batch.id, model_version_id=mv.id
+        )
+        is_stale = (
+            campaign.status == "draft"
+            or campaign.preview_revision != campaign.revision
+            or current_hash != campaign.preview_input_hash
+            or (
+                campaign.status == "approved"
+                and campaign.approved_input_hash is not None
+                and campaign.approved_input_hash != campaign.preview_input_hash
+            )
+            or batch.row_count is None
+            or scored_count != batch.row_count
+        )
+        if is_stale:
+            preview_state = "stale"
+            needs_preview = True
+            preview_issue = (
+                f"Preview is out of date for revision {campaign.revision}; "
+                "run preview again."
+            )
+        else:
+            preview_state = "ready"
+            needs_preview = False
+            preview_issue = None
+
+    side = CampaignComparisonSideResponse(
+        id=campaign.id,
+        name=campaign.name,
+        status=campaign.status,  # type: ignore[arg-type]
+        batch_id=campaign.batch_id,
+        batch_filename=batch.filename,
+        model_version_id=batch.model_version_id,
+        model_version=mv.version if mv is not None else None,
+        revision=campaign.revision,
+        preview_revision=campaign.preview_revision,
+        selection_run_id=campaign.selection_run_id,
+        preview_job_id=campaign.preview_job_id,
+        preview_job_error=campaign.preview_job_error,
+        created_at=campaign.created_at,
+        created_by_email=user_emails.get(campaign.created_by),
+        approved_at=campaign.approved_at,
+        approved_by_email=(
+            user_emails.get(campaign.approved_by)
+            if campaign.approved_by is not None
+            else None
+        ),
+        budget=float(campaign.budget),
+        margin=float(campaign.margin),
+        horizon_months=campaign.horizon_months,
+        min_probability=float(campaign.min_probability),
+        assumptions_note=campaign.assumptions_note,
+        preview_state=preview_state,
+        needs_preview=needs_preview,
+        preview_issue=preview_issue,
+        actions=[
+            CampaignActionResponse(
+                id=a.id,
+                catalog_action_id=a.catalog_action_id,
+                name=a.name,
+                cost_per_customer=float(a.cost_per_customer),
+                assumed_save_rate=float(a.assumed_save_rate),
+                eligibility=list(a.eligibility),
+                max_customers=a.max_customers,
+            )
+            for a in actions
+        ],
+        preview_totals=_parse_preview_totals(campaign.preview_totals),
+    )
+    return side, batch, mv, actions
+
+
+def _build_action_comparison_rows(
+    *,
+    left_actions: Sequence[CampaignAction],
+    left_totals: dict[str, Any],
+    right_actions: Sequence[CampaignAction],
+    right_totals: dict[str, Any],
+) -> list[CampaignComparisonActionRow]:
+    left_by_id = {
+        str(item["campaign_action_id"]): item for item in left_totals.get("by_action", [])
+    }
+    right_by_id = {
+        str(item["campaign_action_id"]): item for item in right_totals.get("by_action", [])
+    }
+
+    def _index_actions(
+        actions: Sequence[CampaignAction],
+        totals_by_id: dict[str, dict[str, Any]],
+    ) -> dict[tuple[str, int], tuple[CampaignAction, dict[str, Any] | None]]:
+        counts: dict[str, int] = defaultdict(int)
+        indexed: dict[tuple[str, int], tuple[CampaignAction, dict[str, Any] | None]] = {}
+        for action in sorted(actions, key=lambda a: (a.name, str(a.id))):
+            occ = counts[action.name]
+            counts[action.name] += 1
+            indexed[(action.name, occ)] = (action, totals_by_id.get(str(action.id)))
+        return indexed
+
+    left_indexed = _index_actions(left_actions, left_by_id)
+    right_indexed = _index_actions(right_actions, right_by_id)
+    all_keys = sorted(set(left_indexed.keys()) | set(right_indexed.keys()))
+
+    def _to_metrics(
+        pair: tuple[CampaignAction, dict[str, Any] | None] | None,
+    ) -> tuple[CampaignComparisonActionMetrics | None, int, Decimal, Decimal, Decimal]:
+        if pair is None:
+            return None, 0, Decimal("0.00"), Decimal("0.00"), Decimal("0.0000")
+        action, summary = pair
+        targeted = int(summary["targeted_customers"]) if summary else 0
+        total_cost = (
+            quantize_cents(Decimal(str(summary["total_cost"]))) if summary else Decimal("0.00")
+        )
+        net_gain = (
+            quantize_cents(Decimal(str(summary["expected_net_gain"])))
+            if summary
+            else Decimal("0.00")
+        )
+        saved = (
+            quantize_saved_customers(Decimal(str(summary["expected_saved_customers"])))
+            if summary
+            else Decimal("0.0000")
+        )
+        metrics = CampaignComparisonActionMetrics(
+            campaign_action_id=action.id,
+            targeted_customers=targeted,
+            total_cost=float(total_cost),
+            expected_net_gain=float(net_gain),
+            expected_saved_customers=float(saved),
+            cost_per_customer=float(action.cost_per_customer),
+            assumed_save_rate=float(action.assumed_save_rate),
+            max_customers=action.max_customers,
+            eligibility=list(action.eligibility),
+        )
+        return metrics, targeted, total_cost, net_gain, saved
+
+    rows: list[CampaignComparisonActionRow] = []
+    for key in all_keys:
+        action_name, _ = key
+        left_pair = left_indexed.get(key)
+        right_pair = right_indexed.get(key)
+        left_metrics, l_targeted, l_cost, l_gain, l_saved = _to_metrics(left_pair)
+        right_metrics, r_targeted, r_cost, r_gain, r_saved = _to_metrics(right_pair)
+
+        if left_pair is None or right_pair is None:
+            assumptions_differ = True
+        else:
+            l_act = left_pair[0]
+            r_act = right_pair[0]
+            assumptions_differ = (
+                Decimal(l_act.cost_per_customer) != Decimal(r_act.cost_per_customer)
+                or Decimal(l_act.assumed_save_rate) != Decimal(r_act.assumed_save_rate)
+                or l_act.max_customers != r_act.max_customers
+                or canonicalize_eligibility_for_hash(l_act.eligibility)
+                != canonicalize_eligibility_for_hash(r_act.eligibility)
+            )
+
+        rows.append(
+            CampaignComparisonActionRow(
+                action_name=action_name,
+                left=left_metrics,
+                right=right_metrics,
+                targeted_customers_delta=r_targeted - l_targeted,
+                total_cost_delta=float(quantize_cents(r_cost - l_cost)),
+                expected_net_gain_delta=float(quantize_cents(r_gain - l_gain)),
+                expected_saved_customers_delta=float(quantize_saved_customers(r_saved - l_saved)),
+                assumptions_differ=assumptions_differ,
+            )
+        )
+    return rows
+
+
+def compare_campaigns(
+    db: Session,
+    *,
+    left_id: uuid.UUID,
+    right_id: uuid.UUID,
+) -> CampaignComparisonResponse:
+    """Compare two campaigns side by side when they share a batch, model, and fresh previews."""
+    if left_id == right_id:
+        raise AppError(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="Select two different campaigns to compare",
+            details={"left_id": str(left_id), "right_id": str(right_id)},
+        )
+
+    left = db.execute(select(Campaign).where(Campaign.id == left_id)).scalar_one_or_none()
+    if left is None:
+        raise AppError(
+            status_code=404,
+            code=ErrorCode.NOT_FOUND,
+            message="Left campaign not found",
+            details={"campaign_id": str(left_id)},
+        )
+    right = db.execute(select(Campaign).where(Campaign.id == right_id)).scalar_one_or_none()
+    if right is None:
+        raise AppError(
+            status_code=404,
+            code=ErrorCode.NOT_FOUND,
+            message="Right campaign not found",
+            details={"campaign_id": str(right_id)},
+        )
+
+    left_side, left_batch, _left_mv, left_actions = _evaluate_comparison_side(db, left)
+    right_side, right_batch, _right_mv, right_actions = _evaluate_comparison_side(db, right)
+
+    same_batch = left.batch_id == right.batch_id
+    same_model_version = (
+        left_batch.model_version_id is not None
+        and left_batch.model_version_id == right_batch.model_version_id
+    )
+
+    blocking_reasons: list[str] = []
+    if not same_batch:
+        blocking_reasons.append(
+            f"Campaigns target different batches ({left_batch.filename} vs "
+            f"{right_batch.filename}). Select two campaigns on the same scored batch."
+        )
+    if not same_model_version:
+        blocking_reasons.append(
+            f"Campaigns do not share the same pinned model version "
+            f"({left_side.model_version or 'none'} vs {right_side.model_version or 'none'})."
+        )
+    for side in (left_side, right_side):
+        if side.preview_state == "running":
+            blocking_reasons.append(
+                f"'{side.name}' preview is still running in the background."
+            )
+        elif side.preview_state != "ready":
+            blocking_reasons.append(
+                f"'{side.name}' needs another preview: {side.preview_issue}"
+            )
+
+    comparable = (
+        same_batch
+        and same_model_version
+        and left_side.preview_state == "ready"
+        and right_side.preview_state == "ready"
+        and left.preview_totals is not None
+        and right.preview_totals is not None
+        and left.selection_run_id is not None
+        and right.selection_run_id is not None
+    )
+
+    deltas: CampaignComparisonDeltaResponse | None = None
+    by_action: list[CampaignComparisonActionRow] = []
+    overlap: CampaignComparisonOverlapResponse | None = None
+
+    if comparable:
+        assert left.preview_totals is not None
+        assert right.preview_totals is not None
+        assert left.selection_run_id is not None
+        assert right.selection_run_id is not None
+
+        left_raw = left.preview_totals
+        right_raw = right.preview_totals
+
+        left_targeted = int(left_raw["targeted_customers"])
+        right_targeted = int(right_raw["targeted_customers"])
+
+        deltas = CampaignComparisonDeltaResponse(
+            budget_delta=float(quantize_cents(Decimal(right.budget) - Decimal(left.budget))),
+            targeted_customers_delta=right_targeted - left_targeted,
+            total_cost_delta=float(
+                quantize_cents(
+                    Decimal(str(right_raw["total_cost"])) - Decimal(str(left_raw["total_cost"]))
+                )
+            ),
+            remaining_budget_delta=float(
+                quantize_cents(
+                    Decimal(str(right_raw["remaining_budget"]))
+                    - Decimal(str(left_raw["remaining_budget"]))
+                )
+            ),
+            expected_net_gain_delta=float(
+                quantize_cents(
+                    Decimal(str(right_raw["expected_net_gain"]))
+                    - Decimal(str(left_raw["expected_net_gain"]))
+                )
+            ),
+            expected_saved_customers_delta=float(
+                quantize_saved_customers(
+                    Decimal(str(right_raw["expected_saved_customers"]))
+                    - Decimal(str(left_raw["expected_saved_customers"]))
+                )
+            ),
+        )
+
+        by_action = _build_action_comparison_rows(
+            left_actions=left_actions,
+            left_totals=left_raw,
+            right_actions=right_actions,
+            right_totals=right_raw,
+        )
+
+        la = aliased(CampaignAssignment)
+        ra = aliased(CampaignAssignment)
+        lact = aliased(CampaignAction)
+        ract = aliased(CampaignAction)
+        overlap_row = db.execute(
+            select(
+                func.count(la.customer_id),
+                func.coalesce(func.sum(case((lact.name == ract.name, 1), else_=0)), 0),
+            )
+            .join(ra, la.customer_id == ra.customer_id)
+            .join(lact, lact.id == la.campaign_action_id)
+            .join(ract, ract.id == ra.campaign_action_id)
+            .where(
+                la.campaign_id == left.id,
+                la.selection_run_id == left.selection_run_id,
+                ra.campaign_id == right.id,
+                ra.selection_run_id == right.selection_run_id,
+            )
+        ).one()
+        shared_customers = int(overlap_row[0] or 0)
+        same_action_customers = int(overlap_row[1] or 0)
+        overlap = CampaignComparisonOverlapResponse(
+            shared_customers=shared_customers,
+            left_only_customers=max(0, left_targeted - shared_customers),
+            right_only_customers=max(0, right_targeted - shared_customers),
+            same_action_customers=same_action_customers,
+        )
+
+    return CampaignComparisonResponse(
+        comparable=comparable,
+        same_batch=same_batch,
+        same_model_version=same_model_version,
+        blocking_reasons=blocking_reasons,
+        left=left_side,
+        right=right_side,
+        deltas=deltas,
+        by_action=by_action,
+        overlap=overlap,
+    )

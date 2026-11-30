@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useDeferredValue, useState } from "react";
 import { EvidenceBadge } from "@/components/ui/Badges";
-import type {
-  CampaignAssignmentResponse,
-  CampaignPreviewTotalsResponse,
-} from "@/lib/api/types";
+import { PanelSkeleton, StatePanel, formatApiErrorMessage } from "@/components/ui/States";
+import { ApiRequestError } from "@/lib/api/client";
+import { useCampaignAssignments } from "@/lib/api/queries";
+import type { CampaignPreviewTotalsResponse } from "@/lib/api/types";
 import {
   formatCurrency,
   formatDecimal,
@@ -16,54 +16,31 @@ import {
 } from "@/lib/format";
 import { CAMPAIGN_LABELS, EVIDENCE_LABELS } from "@/lib/labels";
 
-const ASSIGNMENTS_PAGE_SIZE = 25;
-
 interface CampaignPreviewResultsProps {
+  campaignId: string;
+  selectionRunId: string;
   totals: CampaignPreviewTotalsResponse;
-  assignments: CampaignAssignmentResponse[];
+  onReloadCampaign: () => void;
 }
 
 export function CampaignPreviewResults({
+  campaignId,
+  selectionRunId,
   totals,
-  assignments,
+  onReloadCampaign,
 }: CampaignPreviewResultsProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [actionFilter, setActionFilter] = useState("");
   const [page, setPage] = useState(1);
 
-  const actionOptions = useMemo(() => {
-    const names = new Set<string>();
-    for (const item of totals.by_action) {
-      names.add(item.name);
-    }
-    return Array.from(names).sort();
-  }, [totals.by_action]);
-
-  const filteredAssignments = useMemo(() => {
-    const normalizedSearch = searchQuery.trim().toLowerCase();
-    return assignments.filter((row) => {
-      if (actionFilter && row.action_name !== actionFilter) {
-        return false;
-      }
-      if (
-        normalizedSearch &&
-        !row.customer_external_id.toLowerCase().includes(normalizedSearch)
-      ) {
-        return false;
-      }
-      return true;
-    });
-  }, [assignments, searchQuery, actionFilter]);
-
-  const totalPages = Math.max(
-    1,
-    Math.ceil(filteredAssignments.length / ASSIGNMENTS_PAGE_SIZE)
+  const search = useDeferredValue(searchQuery.trim());
+  const assignmentsQuery = useCampaignAssignments(
+    { campaignId, selectionRunId, page, search, actionId: actionFilter },
+    totals.targeted_customers > 0
   );
-  const safePage = Math.min(page, totalPages);
-  const pageRows = filteredAssignments.slice(
-    (safePage - 1) * ASSIGNMENTS_PAGE_SIZE,
-    safePage * ASSIGNMENTS_PAGE_SIZE
-  );
+  const assignments = assignmentsQuery.data;
+  const pageRows = assignments?.items ?? [];
+  const totalPages = assignments ? Math.max(1, Math.ceil(assignments.total / assignments.page_size)) : 1;
 
   return (
     <div className="space-y-6">
@@ -239,9 +216,10 @@ export function CampaignPreviewResults({
               Frozen Customer Assignments
             </h2>
             <p className="mt-0.5 text-xs tabular-nums text-[var(--ink-muted)]">
-              Showing {formatInteger(filteredAssignments.length)} of{" "}
-              {formatInteger(assignments.length)} selected customers (at most one
-              action per customer).
+              {formatInteger(totals.targeted_customers)} selected customers
+              {assignments && (search || actionFilter)
+                ? ` · ${formatInteger(assignments.total)} match filters`
+                : ""}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -250,12 +228,13 @@ export function CampaignPreviewResults({
           </div>
         </div>
 
-        {assignments.length > 0 && (
+        {totals.targeted_customers > 0 && (
           <div className="flex flex-wrap items-center gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-5 py-3">
             <label className="flex items-center gap-2 text-xs font-medium text-[var(--ink-muted)]">
               <span>Customer ID</span>
               <input
                 type="search"
+                maxLength={64}
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
@@ -277,9 +256,9 @@ export function CampaignPreviewResults({
                 className="h-10 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-sm text-[var(--ink-primary)]"
               >
                 <option value="">All actions</option>
-                {actionOptions.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
+                {totals.by_action.map((action) => (
+                  <option key={action.campaign_action_id} value={action.campaign_action_id}>
+                    {action.name}
                   </option>
                 ))}
               </select>
@@ -287,9 +266,24 @@ export function CampaignPreviewResults({
           </div>
         )}
 
-        {filteredAssignments.length === 0 ? (
+        {assignmentsQuery.isLoading ? (
+          <div className="px-5 py-4"><PanelSkeleton height="h-32" /></div>
+        ) : assignmentsQuery.isError ? (
+          <StatePanel
+            variant="error"
+            title="Assignments unavailable"
+            description={formatApiErrorMessage(assignmentsQuery.error).description}
+            onRetry={() => {
+              if (assignmentsQuery.error instanceof ApiRequestError && assignmentsQuery.error.status === 409) {
+                onReloadCampaign();
+              } else {
+                void assignmentsQuery.refetch();
+              }
+            }}
+          />
+        ) : pageRows.length === 0 ? (
           <p className="px-5 py-6 text-sm text-[var(--ink-muted)]">
-            {assignments.length === 0
+            {totals.targeted_customers === 0
               ? "No customer assignments were frozen for this preview."
               : "No frozen assignments match the active filter."}
           </p>
@@ -374,13 +368,13 @@ export function CampaignPreviewResults({
             {totalPages > 1 && (
               <div className="flex items-center justify-between gap-3 border-t border-[var(--border-subtle)] bg-[var(--bg-chrome)] px-5 py-3 text-xs text-[var(--ink-secondary)]">
                 <span className="tabular-nums">
-                  Page {formatInteger(safePage)} of {formatInteger(totalPages)}
+                  Page {formatInteger(page)} of {formatInteger(totalPages)}
                 </span>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    disabled={safePage <= 1}
+                    disabled={page <= 1}
                     className="workspace-button inline-flex min-h-11 items-center rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-hover)] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     Previous
@@ -388,7 +382,7 @@ export function CampaignPreviewResults({
                   <button
                     type="button"
                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    disabled={safePage >= totalPages}
+                    disabled={page >= totalPages}
                     className="workspace-button inline-flex min-h-11 items-center rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-hover)] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     Next

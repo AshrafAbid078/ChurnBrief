@@ -89,10 +89,23 @@ export const CAMPAIGN_STATUS_LABELS = {
   archived: "Archived",
 } as const;
 
+export const COMPARISON_PREVIEW_STATE_LABELS = {
+  ready: "Preview ready",
+  running: "Preview running",
+  missing: "Preview missing",
+  stale: "Preview stale",
+} as const;
+
 export const CAMPAIGN_LABELS = {
   assumptionsPanelTitle: "Assumptions",
   assumptionsDisclaimer:
     "Save rates, margin, horizon, and all-in per-customer action costs are Assumed, not measured. Expected net gain and budget allocation are Calculated scenarios, never verified causal treatment effects.",
+  comparisonDisclaimer:
+    "Side-by-side comparison evaluates two completed previews on the same scored batch and pinned model version. Save rates, margin, horizon, and action costs are Assumed, not measured; spend, reach, and net gain are Calculated scenarios.",
+  comparisonSelectPrompt:
+    "Choose two campaigns on the same completed batch and pinned model version to compare spend, customers reached, action counts, and calculated net gain side by side.",
+  comparisonManagerApproveHint:
+    "Managers can open either ready campaign below to review frozen customer assignments and approve it through the existing approval flow.",
   actionCostHint:
     "Enter full estimated per-customer campaign cost including any discount value (never derived from action name).",
   greedyHeuristicNote:
@@ -105,4 +118,16 @@ export const CAMPAIGN_LABELS = {
     "Approved campaigns and frozen assignments are immutable. Exports use these frozen rows and snapshotted assumptions rather than live catalog defaults.",
   staleConflictPrompt:
     "This campaign changed since the preview was generated. Refresh the campaign and preview again before approving.",
+  managerReturnedHint:
+    "A manager returned this campaign for revision. Update inputs if needed and run a fresh preview before approval.",
+  pilotOutcomeDisclaimer:
+    "Observed pilot outcomes track real outreach, offer acceptance, and follow-up churn for an approved snapshot. The bundled IBM Telco dataset is a static benchmark; measuring real retention lift requires pilot follow-up data.",
+} as const;
+
+export const SEGMENT_LABELS = {
+  pageTitle: "Customer Segments",
+  pageSubtitle:
+    "Named descriptive groups defined by contract type, tenure, and predicted churn risk on a completed batch.",
+  exposureNote:
+    "Annualized revenue exposure per segment is P(churn) x MonthlyCharges x 12 (Predicted exposure, not verified lost profit).",
 } as const;

@@ -73,6 +73,14 @@ def test_blank_total_charges_allowed_only_when_tenure_zero() -> None:
     assert any(err.column == "TotalCharges" and err.row == 1 for err in res_bad.errors)
 
 
+def test_total_charges_must_fit_database_precision() -> None:
+    result = validate_dataframe(pd.DataFrame([
+        _valid_row(TotalCharges="99999999.99"),
+        _valid_row(customerID="large-charge", TotalCharges="100000000.00"),
+    ]))
+    assert [(item.row, item.column) for item in result.errors] == [(2, "TotalCharges")]
+
+
 def test_rejects_missing_and_unknown_columns() -> None:
     row_missing = _valid_row()
     del row_missing["Contract"]

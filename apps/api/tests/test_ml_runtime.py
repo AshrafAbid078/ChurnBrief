@@ -115,7 +115,9 @@ def _sample_inference_df() -> pd.DataFrame:
     )
 
 
-def _force_logistic_fixture_bundle(tmp_path: Path) -> tuple[Path, Path]:
+def _force_logistic_fixture_bundle(
+    tmp_path: Path, *, version: str = "v-lr"
+) -> tuple[Path, Path]:
     """Create a Logistic Regression bundle using the training code path."""
     from churnbrief_ml.bundle import build_and_verify_manifest, compute_feature_schema_hash
     from churnbrief_ml.calibrate import RawScoreCalibrator
@@ -134,14 +136,16 @@ def _force_logistic_fixture_bundle(tmp_path: Path) -> tuple[Path, Path]:
     calibrator = RawScoreCalibrator("sigmoid").fit(raw_scores, y)
 
     models_dir = tmp_path / "models"
-    bundle_dir = models_dir / "versions" / "v-lr"
+    bundle_dir = models_dir / "versions" / version
     bundle_dir.mkdir(parents=True)
     joblib.dump(
         {"pipeline": pipe, "background_mean": explainer.background_mean},
         bundle_dir / "model.joblib",
     )
     joblib.dump(calibrator, bundle_dir / "calibrator.joblib")
-    (bundle_dir / "metrics.json").write_text('{"version":"v-lr"}\n', encoding="utf-8")
+    (bundle_dir / "metrics.json").write_text(
+        json.dumps({"version": version}) + "\n", encoding="utf-8"
+    )
     (bundle_dir / "global_shap.json").write_text('{"features":[]}\n', encoding="utf-8")
     (bundle_dir / "reference_stats.json").write_text('{"n_dev_rows":80}\n', encoding="utf-8")
     (bundle_dir / "feature_schema.json").write_text(
@@ -157,7 +161,7 @@ def _force_logistic_fixture_bundle(tmp_path: Path) -> tuple[Path, Path]:
     )
     build_and_verify_manifest(
         bundle_dir=bundle_dir,
-        version="v-lr",
+        version=version,
         model_family="logistic_regression",
         model_filename="model.joblib",
         artifact_filenames=[
@@ -175,7 +179,7 @@ def _force_logistic_fixture_bundle(tmp_path: Path) -> tuple[Path, Path]:
         mlflow_run_id="fixture",
         calibration_method="sigmoid",
     )
-    (models_dir / "CURRENT").write_text("v-lr\n", encoding="utf-8")
+    (models_dir / "CURRENT").write_text(f"{version}\n", encoding="utf-8")
     return models_dir, bundle_dir
 
 

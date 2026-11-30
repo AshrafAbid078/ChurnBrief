@@ -2,6 +2,8 @@
 
 Ordered prompts for implementing v1 in VS Code with Codex or the Antigravity extension. Milestones follow `system-arch.md` section 11, as canonically specified in `DESIGN.md` and `system-arch.md`.
 
+For work after v1, use the [single-agent roadmap prompt](#single-agent-roadmap-prompt).
+
 | Milestone | Prompts | Result |
 |---|---|---|
 | M0 | P0 | Scaffold |
@@ -200,3 +202,29 @@ commands and report: what you built, command results, anything skipped, open que
 
 ## After v1
 v1.5 and v2 prompts get written only once all twelve checks pass.
+
+### Single-agent roadmap prompt
+
+The first versions in [`ROADMAP.md`](ROADMAP.md) are implemented. Name a specific follow-up in the prompt below. For a release check, ask the agent to verify the release from the roadmap.
+
+```text
+Implement <selected roadmap follow-up> from docs/ROADMAP.md in this repository.
+
+Read AGENTS.md and docs/ROADMAP.md. Review the relevant sections of docs/DESIGN.md,
+docs/system-arch.md, and docs/APPLICATION_FLOW.md. For UI work, read docs/DESIGN-UI.md.
+Use the implementation starting points in the roadmap to inspect code and tests.
+
+Work on this item in a single agent session. Keep existing working-tree changes
+and reuse the app's current services, roles, data scoping, and evidence labels.
+If the item has a first-version checklist, use it as the acceptance criteria.
+Record a specific question in the handoff if a spec conflict blocks the task.
+
+Add regression tests for the behavior you change. If the API contract changes,
+run python scripts/run.py gen-client. Run python scripts/run.py lint and
+python scripts/run.py test. For user-facing changes, build the web app and
+exercise the changed workflow with Playwright against the local stack.
+
+Update AGENTS.md with implementation status, feature-map changes, verification
+results, and any open questions. Update the selected roadmap item with its
+implementation status once its acceptance criteria pass.
+```

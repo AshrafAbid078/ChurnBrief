@@ -41,7 +41,11 @@ def create_celery_app(settings: Settings | None = None) -> Celery:
             "reconcile-batches-every-60s": {
                 "task": "app.workers.reconciliation.reconcile_batches",
                 "schedule": 60.0,
-            }
+            },
+            "reconcile-campaign-previews-every-60s": {
+                "task": "app.workers.reconciliation.reconcile_campaign_previews",
+                "schedule": 60.0,
+            },
         },
     )
     return app

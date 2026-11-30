@@ -8,6 +8,7 @@ from app.modules.campaigns.models import (
     Campaign,
     CampaignAction,
     CampaignAssignment,
+    CampaignOutcome,
 )
 from app.modules.customers.models import Customer, Prediction
 
@@ -17,6 +18,7 @@ __all__ = [
     "Campaign",
     "CampaignAction",
     "CampaignAssignment",
+    "CampaignOutcome",
     "Customer",
     "ModelVersion",
     "Prediction",

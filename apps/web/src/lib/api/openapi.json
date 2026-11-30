@@ -97,6 +97,48 @@
         }
       }
     },
+    "/api/v1/batches/preview": {
+      "post": {
+        "tags": [
+          "batches"
+        ],
+        "summary": "Preview Batch",
+        "description": "Preview column mapping, duplicate checksums, and strict validation without creating rows.",
+        "operationId": "preview_batch_api_v1_batches_preview_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_preview_batch_api_v1_batches_preview_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchPreviewResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/batches": {
       "post": {
         "tags": [
@@ -167,6 +209,23 @@
               "minimum": 1,
               "default": 25,
               "title": "Page Size"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "completed",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
             }
           }
         ],
@@ -385,6 +444,50 @@
         }
       }
     },
+    "/api/v1/batches/{batch_id}/segments": {
+      "get": {
+        "tags": [
+          "batches"
+        ],
+        "summary": "Batch Segments",
+        "description": "Return named customer segments with group sizes and annualized revenue exposure.",
+        "operationId": "batch_segments_api_v1_batches__batch_id__segments_get",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Batch Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchSegmentsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/actions": {
       "get": {
         "tags": [
@@ -583,6 +686,60 @@
         }
       }
     },
+    "/api/v1/campaigns/compare": {
+      "get": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Get Campaign Comparison",
+        "description": "Compare two campaigns side by side on the same batch and pinned model version.",
+        "operationId": "get_campaign_comparison_api_v1_campaigns_compare_get",
+        "parameters": [
+          {
+            "name": "left_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Left Id"
+            }
+          },
+          {
+            "name": "right_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Right Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignComparisonResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/campaigns/{campaign_id}": {
       "get": {
         "tags": [
@@ -600,6 +757,16 @@
               "type": "string",
               "format": "uuid",
               "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "include_assignments",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Include Assignments"
             }
           }
         ],
@@ -679,6 +846,189 @@
         }
       }
     },
+    "/api/v1/campaigns/{campaign_id}/assignments": {
+      "get": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Get Campaign Assignments",
+        "description": "List a bounded page of assignments tied to one frozen preview.",
+        "operationId": "get_campaign_assignments_api_v1_campaigns__campaign_id__assignments_get",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "selection_run_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Selection Run Id"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 25,
+              "title": "Page Size"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "name": "action_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Action Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignAssignmentPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/duplicate": {
+      "post": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Post Campaign Duplicate",
+        "description": "Duplicate a campaign and its snapshotted actions into a new independent draft.",
+        "operationId": "post_campaign_duplicate_api_v1_campaigns__campaign_id__duplicate_post",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "include_assignments",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Assignments"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/CampaignDuplicateRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignDetailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/campaigns/{campaign_id}/preview": {
       "post": {
         "tags": [
@@ -697,11 +1047,31 @@
               "format": "uuid",
               "title": "Campaign Id"
             }
+          },
+          {
+            "name": "include_assignments",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Include Assignments"
+            }
           }
         ],
         "responses": {
           "200": {
             "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignDetailResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Preview job accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -741,6 +1111,16 @@
               "format": "uuid",
               "title": "Campaign Id"
             }
+          },
+          {
+            "name": "include_assignments",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Include Assignments"
+            }
           }
         ],
         "requestBody": {
@@ -756,6 +1136,70 @@
                   }
                 ],
                 "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignDetailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/return": {
+      "post": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Post Campaign Return",
+        "description": "Return a previewed campaign with a comment for analyst revision (manager only).",
+        "operationId": "post_campaign_return_api_v1_campaigns__campaign_id__return_post",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "include_assignments",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Assignments"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignReturnRequest"
               }
             }
           }
@@ -801,6 +1245,16 @@
               "type": "string",
               "format": "uuid",
               "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "include_assignments",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Include Assignments"
             }
           }
         ],
@@ -871,13 +1325,344 @@
         }
       }
     },
+    "/api/v1/campaigns/{campaign_id}/report.pdf": {
+      "get": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Get Campaign Pdf Report",
+        "description": "Download a one-page PDF summary report generated from the approved snapshot.",
+        "operationId": "get_campaign_pdf_report_api_v1_campaigns__campaign_id__report_pdf_get",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/pdf": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/outcomes/initialize": {
+      "post": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Post Campaign Outcomes Initialize",
+        "description": "Initialize pilot outcome tracking with a seeded randomized holdout group.",
+        "operationId": "post_campaign_outcomes_initialize_api_v1_campaigns__campaign_id__outcomes_initialize_post",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignOutcomeInitializeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignOutcomeSummaryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/outcomes": {
+      "get": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Get Campaign Outcomes",
+        "description": "List pilot outcome tracking rows and treatment/holdout summary for a campaign.",
+        "operationId": "get_campaign_outcomes_api_v1_campaigns__campaign_id__outcomes_get",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "cohort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "treatment",
+                    "holdout"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cohort"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "pending",
+                    "contacted",
+                    "accepted",
+                    "churned",
+                    "retained"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 25,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignOutcomeListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/outcomes/{outcome_id}": {
+      "patch": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Patch Campaign Outcome",
+        "description": "Record outreach, acceptance, or follow-up churn outcome for a tracked customer.",
+        "operationId": "patch_campaign_outcome_api_v1_campaigns__campaign_id__outcomes__outcome_id__patch",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "outcome_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Outcome Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignOutcomeUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignOutcomeItemResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/outcomes/export": {
+      "get": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Get Campaign Outcomes Export",
+        "description": "Export formula-escaped pilot outcome tracking CSV.",
+        "operationId": "get_campaign_outcomes_export_api_v1_campaigns__campaign_id__outcomes_export_get",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "text/csv": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/customers": {
       "get": {
         "tags": [
           "customers"
         ],
         "summary": "Customers List",
-        "description": "List customers for a batch with tier, contract, search, sorting, and pagination.",
+        "description": "List customers for a batch with tier, contract, tenure, search, sorting, and pagination.",
         "operationId": "customers_list_api_v1_customers_get",
         "parameters": [
           {
@@ -925,6 +1710,42 @@
                 }
               ],
               "title": "Contract"
+            }
+          },
+          {
+            "name": "min_tenure",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 120,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Tenure"
+            }
+          },
+          {
+            "name": "max_tenure",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 120,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Tenure"
             }
           },
           {
@@ -1569,6 +2390,180 @@
         "title": "BatchListResponse",
         "description": "Paginated batch list."
       },
+      "BatchPreviewResponse": {
+        "properties": {
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          },
+          "file_sha256": {
+            "type": "string",
+            "title": "File Sha256"
+          },
+          "row_count": {
+            "type": "integer",
+            "title": "Row Count"
+          },
+          "is_exact_duplicate": {
+            "type": "boolean",
+            "title": "Is Exact Duplicate"
+          },
+          "duplicate_batches": {
+            "items": {
+              "$ref": "#/components/schemas/DuplicateBatchMatch"
+            },
+            "type": "array",
+            "title": "Duplicate Batches"
+          },
+          "source_columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Source Columns"
+          },
+          "required_columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Required Columns"
+          },
+          "optional_columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Optional Columns"
+          },
+          "suggested_mapping": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Suggested Mapping"
+          },
+          "applied_mapping": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Applied Mapping"
+          },
+          "unmapped_required_columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unmapped Required Columns"
+          },
+          "ignored_source_columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ignored Source Columns"
+          },
+          "is_valid": {
+            "type": "boolean",
+            "title": "Is Valid"
+          },
+          "total_errors": {
+            "type": "integer",
+            "title": "Total Errors"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationErrorItemSchema"
+            },
+            "type": "array",
+            "title": "Errors"
+          },
+          "sample_rows": {
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Sample Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "filename",
+          "file_sha256",
+          "row_count",
+          "is_exact_duplicate",
+          "duplicate_batches",
+          "source_columns",
+          "required_columns",
+          "optional_columns",
+          "suggested_mapping",
+          "applied_mapping",
+          "unmapped_required_columns",
+          "ignored_source_columns",
+          "is_valid",
+          "total_errors",
+          "errors",
+          "sample_rows"
+        ],
+        "title": "BatchPreviewResponse",
+        "description": "Non-persisting CSV preview, column mapping, duplicate detection, and strict validation."
+      },
+      "BatchSegmentsResponse": {
+        "properties": {
+          "batch_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Batch Id"
+          },
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          },
+          "model_version": {
+            "type": "string",
+            "title": "Model Version"
+          },
+          "total_customers": {
+            "type": "integer",
+            "title": "Total Customers"
+          },
+          "total_revenue_at_risk": {
+            "type": "number",
+            "title": "Total Revenue At Risk"
+          },
+          "revenue_exposure_label": {
+            "type": "string",
+            "title": "Revenue Exposure Label",
+            "default": "Annualized revenue exposure (Predicted)"
+          },
+          "thresholds": {
+            "$ref": "#/components/schemas/RiskThresholds"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerSegmentItem"
+            },
+            "type": "array",
+            "title": "Segments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "batch_id",
+          "filename",
+          "model_version",
+          "total_customers",
+          "total_revenue_at_risk",
+          "thresholds",
+          "segments"
+        ],
+        "title": "BatchSegmentsResponse",
+        "description": "Named customer segments for one completed scored batch."
+      },
       "BatchSummaryResponse": {
         "properties": {
           "batch_id": {
@@ -1821,12 +2816,48 @@
         "title": "BatchUploadResponse",
         "description": "Accepted batch response returned after upload or failed-batch retry."
       },
+      "Body_preview_batch_api_v1_batches_preview_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          },
+          "column_mapping": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Column Mapping"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_preview_batch_api_v1_batches_preview_post"
+      },
       "Body_upload_batch_api_v1_batches_post": {
         "properties": {
           "file": {
             "type": "string",
             "contentMediaType": "application/octet-stream",
             "title": "File"
+          },
+          "column_mapping": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Column Mapping"
           }
         },
         "type": "object",
@@ -2069,6 +3100,38 @@
         "title": "CampaignApproveRequest",
         "description": "Optional optimistic-concurrency check fields on manager approval."
       },
+      "CampaignAssignmentPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CampaignAssignmentResponse"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "title": "CampaignAssignmentPage",
+        "description": "Page of frozen assignments for one selection run."
+      },
       "CampaignAssignmentResponse": {
         "properties": {
           "id": {
@@ -2141,6 +3204,535 @@
         ],
         "title": "CampaignAssignmentResponse",
         "description": "Frozen assignment row from the latest preview or approved snapshot."
+      },
+      "CampaignComparisonActionMetrics": {
+        "properties": {
+          "campaign_action_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Campaign Action Id"
+          },
+          "targeted_customers": {
+            "type": "integer",
+            "title": "Targeted Customers"
+          },
+          "total_cost": {
+            "type": "number",
+            "title": "Total Cost"
+          },
+          "expected_net_gain": {
+            "type": "number",
+            "title": "Expected Net Gain"
+          },
+          "expected_saved_customers": {
+            "type": "number",
+            "title": "Expected Saved Customers"
+          },
+          "cost_per_customer": {
+            "type": "number",
+            "title": "Cost Per Customer"
+          },
+          "assumed_save_rate": {
+            "type": "number",
+            "title": "Assumed Save Rate"
+          },
+          "max_customers": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Customers"
+          },
+          "eligibility": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Eligibility"
+          }
+        },
+        "type": "object",
+        "required": [
+          "campaign_action_id",
+          "targeted_customers",
+          "total_cost",
+          "expected_net_gain",
+          "expected_saved_customers",
+          "cost_per_customer",
+          "assumed_save_rate",
+          "max_customers",
+          "eligibility"
+        ],
+        "title": "CampaignComparisonActionMetrics",
+        "description": "Per-action scenario metrics and snapshotted assumptions for one side."
+      },
+      "CampaignComparisonActionRow": {
+        "properties": {
+          "action_name": {
+            "type": "string",
+            "title": "Action Name"
+          },
+          "left": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CampaignComparisonActionMetrics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "right": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CampaignComparisonActionMetrics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "targeted_customers_delta": {
+            "type": "integer",
+            "title": "Targeted Customers Delta"
+          },
+          "total_cost_delta": {
+            "type": "number",
+            "title": "Total Cost Delta"
+          },
+          "expected_net_gain_delta": {
+            "type": "number",
+            "title": "Expected Net Gain Delta"
+          },
+          "expected_saved_customers_delta": {
+            "type": "number",
+            "title": "Expected Saved Customers Delta"
+          },
+          "assumptions_differ": {
+            "type": "boolean",
+            "title": "Assumptions Differ"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action_name",
+          "left",
+          "right",
+          "targeted_customers_delta",
+          "total_cost_delta",
+          "expected_net_gain_delta",
+          "expected_saved_customers_delta",
+          "assumptions_differ"
+        ],
+        "title": "CampaignComparisonActionRow",
+        "description": "Side-by-side action breakdown row aligned across both compared campaigns."
+      },
+      "CampaignComparisonDeltaResponse": {
+        "properties": {
+          "budget_delta": {
+            "type": "number",
+            "title": "Budget Delta"
+          },
+          "targeted_customers_delta": {
+            "type": "integer",
+            "title": "Targeted Customers Delta"
+          },
+          "total_cost_delta": {
+            "type": "number",
+            "title": "Total Cost Delta"
+          },
+          "remaining_budget_delta": {
+            "type": "number",
+            "title": "Remaining Budget Delta"
+          },
+          "expected_net_gain_delta": {
+            "type": "number",
+            "title": "Expected Net Gain Delta"
+          },
+          "expected_saved_customers_delta": {
+            "type": "number",
+            "title": "Expected Saved Customers Delta"
+          },
+          "evidence_label": {
+            "type": "string",
+            "title": "Evidence Label",
+            "default": "Calculated scenario"
+          }
+        },
+        "type": "object",
+        "required": [
+          "budget_delta",
+          "targeted_customers_delta",
+          "total_cost_delta",
+          "remaining_budget_delta",
+          "expected_net_gain_delta",
+          "expected_saved_customers_delta"
+        ],
+        "title": "CampaignComparisonDeltaResponse",
+        "description": "Calculated differences (right minus left) between two comparable previews."
+      },
+      "CampaignComparisonOverlapResponse": {
+        "properties": {
+          "shared_customers": {
+            "type": "integer",
+            "title": "Shared Customers"
+          },
+          "left_only_customers": {
+            "type": "integer",
+            "title": "Left Only Customers"
+          },
+          "right_only_customers": {
+            "type": "integer",
+            "title": "Right Only Customers"
+          },
+          "same_action_customers": {
+            "type": "integer",
+            "title": "Same Action Customers"
+          },
+          "evidence_label": {
+            "type": "string",
+            "title": "Evidence Label",
+            "default": "Calculated scenario"
+          }
+        },
+        "type": "object",
+        "required": [
+          "shared_customers",
+          "left_only_customers",
+          "right_only_customers",
+          "same_action_customers"
+        ],
+        "title": "CampaignComparisonOverlapResponse",
+        "description": "Customer reach overlap between two frozen preview snapshots."
+      },
+      "CampaignComparisonResponse": {
+        "properties": {
+          "comparable": {
+            "type": "boolean",
+            "title": "Comparable"
+          },
+          "same_batch": {
+            "type": "boolean",
+            "title": "Same Batch"
+          },
+          "same_model_version": {
+            "type": "boolean",
+            "title": "Same Model Version"
+          },
+          "blocking_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Blocking Reasons"
+          },
+          "left": {
+            "$ref": "#/components/schemas/CampaignComparisonSideResponse"
+          },
+          "right": {
+            "$ref": "#/components/schemas/CampaignComparisonSideResponse"
+          },
+          "deltas": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CampaignComparisonDeltaResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "by_action": {
+            "items": {
+              "$ref": "#/components/schemas/CampaignComparisonActionRow"
+            },
+            "type": "array",
+            "title": "By Action"
+          },
+          "overlap": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CampaignComparisonOverlapResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assumptions_evidence_label": {
+            "type": "string",
+            "title": "Assumptions Evidence Label",
+            "default": "Assumed, not measured"
+          },
+          "scenario_evidence_label": {
+            "type": "string",
+            "title": "Scenario Evidence Label",
+            "default": "Calculated scenario"
+          }
+        },
+        "type": "object",
+        "required": [
+          "comparable",
+          "same_batch",
+          "same_model_version",
+          "blocking_reasons",
+          "left",
+          "right",
+          "deltas",
+          "by_action",
+          "overlap"
+        ],
+        "title": "CampaignComparisonResponse",
+        "description": "Side-by-side comparison of two campaigns sharing a batch and pinned model version."
+      },
+      "CampaignComparisonSideResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "previewed",
+              "approved",
+              "archived"
+            ],
+            "title": "Status"
+          },
+          "batch_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Batch Id"
+          },
+          "batch_filename": {
+            "type": "string",
+            "title": "Batch Filename"
+          },
+          "model_version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Version Id"
+          },
+          "model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Version"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "preview_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Revision"
+          },
+          "selection_run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selection Run Id"
+          },
+          "preview_job_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Job Id"
+          },
+          "preview_job_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Job Error"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "created_by_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Email"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "approved_by_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By Email"
+          },
+          "budget": {
+            "type": "number",
+            "title": "Budget"
+          },
+          "margin": {
+            "type": "number",
+            "title": "Margin"
+          },
+          "horizon_months": {
+            "type": "integer",
+            "title": "Horizon Months"
+          },
+          "min_probability": {
+            "type": "number",
+            "title": "Min Probability"
+          },
+          "assumptions_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assumptions Note"
+          },
+          "preview_state": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "running",
+              "missing",
+              "stale"
+            ],
+            "title": "Preview State"
+          },
+          "needs_preview": {
+            "type": "boolean",
+            "title": "Needs Preview"
+          },
+          "preview_issue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Issue"
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/CampaignActionResponse"
+            },
+            "type": "array",
+            "title": "Actions"
+          },
+          "preview_totals": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CampaignPreviewTotalsResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "status",
+          "batch_id",
+          "batch_filename",
+          "model_version_id",
+          "model_version",
+          "revision",
+          "preview_revision",
+          "selection_run_id",
+          "preview_job_id",
+          "preview_job_error",
+          "created_at",
+          "created_by_email",
+          "approved_at",
+          "approved_by_email",
+          "budget",
+          "margin",
+          "horizon_months",
+          "min_probability",
+          "assumptions_note",
+          "preview_state",
+          "needs_preview",
+          "preview_issue",
+          "actions",
+          "preview_totals"
+        ],
+        "title": "CampaignComparisonSideResponse",
+        "description": "Snapshot metadata, assumptions, and preview readiness for one side of a comparison."
       },
       "CampaignDetailResponse": {
         "properties": {
@@ -2287,6 +3879,29 @@
             ],
             "title": "Preview Input Hash"
           },
+          "preview_job_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Job Id"
+          },
+          "preview_job_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Job Error"
+          },
           "selection_run_id": {
             "anyOf": [
               {
@@ -2309,6 +3924,96 @@
               }
             ],
             "title": "Approved Input Hash"
+          },
+          "returned_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Returned By"
+          },
+          "returned_by_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Returned By Email"
+          },
+          "returned_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Returned At"
+          },
+          "return_comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Comment"
+          },
+          "return_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Revision"
+          },
+          "holdout_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holdout Rate"
+          },
+          "holdout_seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holdout Seed"
+          },
+          "followup_window_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Followup Window Days"
           },
           "created_at": {
             "type": "string",
@@ -2385,6 +4090,8 @@
           "revision",
           "preview_revision",
           "preview_input_hash",
+          "preview_job_id",
+          "preview_job_error",
           "selection_run_id",
           "approved_input_hash",
           "created_at",
@@ -2396,6 +4103,26 @@
         ],
         "title": "CampaignDetailResponse",
         "description": "Full campaign record including assumptions, actions, preview totals, and assignments."
+      },
+      "CampaignDuplicateRequest": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "title": "CampaignDuplicateRequest",
+        "description": "Optional override name when duplicating a campaign into a new draft."
       },
       "CampaignListItemResponse": {
         "properties": {
@@ -2541,6 +4268,29 @@
               }
             ],
             "title": "Archived At"
+          },
+          "returned_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Returned At"
+          },
+          "return_comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Comment"
           }
         },
         "type": "object",
@@ -2600,6 +4350,462 @@
         "title": "CampaignListResponse",
         "description": "Paginated list of campaigns."
       },
+      "CampaignOutcomeCohortStats": {
+        "properties": {
+          "assigned_count": {
+            "type": "integer",
+            "title": "Assigned Count"
+          },
+          "contacted_count": {
+            "type": "integer",
+            "title": "Contacted Count"
+          },
+          "accepted_count": {
+            "type": "integer",
+            "title": "Accepted Count"
+          },
+          "observed_followup_count": {
+            "type": "integer",
+            "title": "Observed Followup Count"
+          },
+          "churned_count": {
+            "type": "integer",
+            "title": "Churned Count"
+          },
+          "retained_count": {
+            "type": "integer",
+            "title": "Retained Count"
+          },
+          "observed_churn_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed Churn Rate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "assigned_count",
+          "contacted_count",
+          "accepted_count",
+          "observed_followup_count",
+          "churned_count",
+          "retained_count",
+          "observed_churn_rate"
+        ],
+        "title": "CampaignOutcomeCohortStats",
+        "description": "Aggregated observed pilot counts and churn rate for one cohort."
+      },
+      "CampaignOutcomeInitializeRequest": {
+        "properties": {
+          "holdout_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Holdout Rate",
+            "default": "0.100"
+          },
+          "holdout_seed": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Holdout Seed",
+            "default": 42
+          },
+          "followup_window_days": {
+            "type": "integer",
+            "maximum": 365.0,
+            "minimum": 1.0,
+            "title": "Followup Window Days",
+            "default": 30
+          }
+        },
+        "type": "object",
+        "title": "CampaignOutcomeInitializeRequest",
+        "description": "Configure pilot outcome tracking and randomized holdout assignment before outreach."
+      },
+      "CampaignOutcomeItemResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "campaign_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Campaign Id"
+          },
+          "customer_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Customer Id"
+          },
+          "customer_external_id": {
+            "type": "string",
+            "title": "Customer External Id"
+          },
+          "campaign_action_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Campaign Action Id"
+          },
+          "action_name": {
+            "type": "string",
+            "title": "Action Name"
+          },
+          "model_version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Model Version Id"
+          },
+          "model_version": {
+            "type": "string",
+            "title": "Model Version"
+          },
+          "selection_run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Selection Run Id"
+          },
+          "cohort": {
+            "type": "string",
+            "enum": [
+              "treatment",
+              "holdout"
+            ],
+            "title": "Cohort"
+          },
+          "contacted": {
+            "type": "boolean",
+            "title": "Contacted"
+          },
+          "contacted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contacted At"
+          },
+          "accepted": {
+            "type": "boolean",
+            "title": "Accepted"
+          },
+          "accepted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          },
+          "churned": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Churned"
+          },
+          "followup_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Followup Date"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "campaign_id",
+          "customer_id",
+          "customer_external_id",
+          "campaign_action_id",
+          "action_name",
+          "model_version_id",
+          "model_version",
+          "selection_run_id",
+          "cohort",
+          "contacted",
+          "contacted_at",
+          "accepted",
+          "accepted_at",
+          "churned",
+          "followup_date",
+          "notes",
+          "updated_at"
+        ],
+        "title": "CampaignOutcomeItemResponse",
+        "description": "Single customer pilot outcome record preserving campaign and model attribution."
+      },
+      "CampaignOutcomeListResponse": {
+        "properties": {
+          "summary": {
+            "$ref": "#/components/schemas/CampaignOutcomeSummaryResponse"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CampaignOutcomeItemResponse"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "summary",
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "title": "CampaignOutcomeListResponse",
+        "description": "Paginated list of pilot outcome records plus cohort summary."
+      },
+      "CampaignOutcomeSummaryResponse": {
+        "properties": {
+          "initialized": {
+            "type": "boolean",
+            "title": "Initialized"
+          },
+          "model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Version"
+          },
+          "selection_run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selection Run Id"
+          },
+          "holdout_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holdout Rate"
+          },
+          "holdout_seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holdout Seed"
+          },
+          "followup_window_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Followup Window Days"
+          },
+          "treatment": {
+            "$ref": "#/components/schemas/CampaignOutcomeCohortStats"
+          },
+          "holdout": {
+            "$ref": "#/components/schemas/CampaignOutcomeCohortStats"
+          },
+          "observed_retention_lift": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed Retention Lift"
+          },
+          "pilot_disclaimer": {
+            "type": "string",
+            "title": "Pilot Disclaimer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "initialized",
+          "model_version",
+          "selection_run_id",
+          "holdout_rate",
+          "holdout_seed",
+          "followup_window_days",
+          "treatment",
+          "holdout",
+          "observed_retention_lift",
+          "pilot_disclaimer"
+        ],
+        "title": "CampaignOutcomeSummaryResponse",
+        "description": "Pilot tracking summary contrasting treatment and holdout cohorts."
+      },
+      "CampaignOutcomeUpdateRequest": {
+        "properties": {
+          "contacted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contacted"
+          },
+          "contacted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contacted At"
+          },
+          "accepted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted"
+          },
+          "accepted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          },
+          "churned": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Churned"
+          },
+          "followup_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Followup Date"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "title": "CampaignOutcomeUpdateRequest",
+        "description": "Update pilot outreach, acceptance, and follow-up churn fields for one customer."
+      },
       "CampaignPreviewTotalsResponse": {
         "properties": {
           "targeted_customers": {
@@ -2657,6 +4863,34 @@
         ],
         "title": "CampaignPreviewTotalsResponse",
         "description": "Calculated scenario totals recomputed from frozen stored assignments."
+      },
+      "CampaignReturnRequest": {
+        "properties": {
+          "comment": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Comment"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "comment"
+        ],
+        "title": "CampaignReturnRequest",
+        "description": "Manager feedback payload when returning a previewed campaign for revision."
       },
       "CampaignWriteRequest": {
         "properties": {
@@ -3339,6 +5573,111 @@
         "title": "CustomerProfileResponse",
         "description": "Full customer attributes, prediction summary, and appearances across uploaded batches."
       },
+      "CustomerSegmentItem": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "customer_count": {
+            "type": "integer",
+            "title": "Customer Count"
+          },
+          "share_of_batch": {
+            "type": "number",
+            "title": "Share Of Batch"
+          },
+          "avg_probability": {
+            "type": "number",
+            "title": "Avg Probability"
+          },
+          "avg_monthly_charges": {
+            "type": "number",
+            "title": "Avg Monthly Charges"
+          },
+          "avg_tenure": {
+            "type": "number",
+            "title": "Avg Tenure"
+          },
+          "annualized_revenue_exposure": {
+            "type": "number",
+            "title": "Annualized Revenue Exposure"
+          },
+          "explorer_filters": {
+            "$ref": "#/components/schemas/SegmentExplorerFilters"
+          },
+          "campaign_prefill": {
+            "$ref": "#/components/schemas/SegmentCampaignPrefill"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "description",
+          "customer_count",
+          "share_of_batch",
+          "avg_probability",
+          "avg_monthly_charges",
+          "avg_tenure",
+          "annualized_revenue_exposure",
+          "explorer_filters",
+          "campaign_prefill"
+        ],
+        "title": "CustomerSegmentItem",
+        "description": "Named descriptive customer segment based on contract, tenure, and predicted risk."
+      },
+      "DuplicateBatchMatch": {
+        "properties": {
+          "batch_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Batch Id"
+          },
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "row_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row Count"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "batch_id",
+          "filename",
+          "status",
+          "row_count",
+          "created_at"
+        ],
+        "title": "DuplicateBatchMatch",
+        "description": "Prior upload sharing the exact same raw CSV SHA-256 checksum."
+      },
       "EligibilityRuleSchema": {
         "properties": {
           "field": {
@@ -3535,6 +5874,104 @@
         ],
         "title": "RiskThresholds",
         "description": "Configured risk-tier probability cutoffs."
+      },
+      "SegmentCampaignPrefill": {
+        "properties": {
+          "batch_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Batch Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "min_probability": {
+            "type": "number",
+            "title": "Min Probability"
+          },
+          "eligibility": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Eligibility"
+          }
+        },
+        "type": "object",
+        "required": [
+          "batch_id",
+          "name",
+          "min_probability",
+          "eligibility"
+        ],
+        "title": "SegmentCampaignPrefill",
+        "description": "Prefill payload to carry segment rules into a campaign draft."
+      },
+      "SegmentExplorerFilters": {
+        "properties": {
+          "batch_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Batch Id"
+          },
+          "tier": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "high",
+                  "medium",
+                  "low"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tier"
+          },
+          "contract": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract"
+          },
+          "min_tenure": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Tenure"
+          },
+          "max_tenure": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Tenure"
+          }
+        },
+        "type": "object",
+        "required": [
+          "batch_id"
+        ],
+        "title": "SegmentExplorerFilters",
+        "description": "Query filter payload to open a segment in Customer Explorer."
       },
       "ShapFactorItem": {
         "properties": {

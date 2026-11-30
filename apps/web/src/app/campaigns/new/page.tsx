@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { CampaignBuilderForm } from "@/components/forms/CampaignBuilderForm";
 import {
+  KpiRowSkeleton,
   PanelSkeleton,
   StatePanel,
   formatApiErrorMessage,
@@ -13,6 +14,7 @@ import {
 import {
   useActions,
   useBatches,
+  useBatchSegments,
   useCreateCampaignMutation,
   useCurrentUser,
   usePreviewCampaignMutation,
@@ -20,14 +22,22 @@ import {
 import type { CampaignWriteRequest } from "@/lib/api/types";
 import { CAMPAIGN_LABELS } from "@/lib/labels";
 
-export default function NewCampaignPage() {
+function NewCampaignContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const requestedBatchId = searchParams.get("batch_id");
+  const requestedSegmentKey = searchParams.get("segment");
+
   const [submitError, setSubmitError] = useState<unknown>(null);
   const [isRunningFlow, setIsRunningFlow] = useState(false);
 
   const userQuery = useCurrentUser(true);
   const batchesQuery = useBatches(1, 50, userQuery.isSuccess);
   const actionsQuery = useActions(userQuery.isSuccess);
+  const segmentsQuery = useBatchSegments(
+    requestedBatchId,
+    Boolean(requestedBatchId && requestedSegmentKey && userQuery.isSuccess)
+  );
   const createMutation = useCreateCampaignMutation();
   const previewMutation = usePreviewCampaignMutation();
 
@@ -36,6 +46,14 @@ export default function NewCampaignPage() {
     (b) => b.status === "completed"
   );
   const catalogActions = actionsQuery.data?.items ?? [];
+  const matchedSegment = requestedSegmentKey
+    ? (segmentsQuery.data?.segments ?? []).find(
+        (seg) => seg.key === requestedSegmentKey
+      ) ?? null
+    : null;
+  const waitingForSegment = Boolean(
+    requestedBatchId && requestedSegmentKey && segmentsQuery.isLoading
+  );
 
   async function handleSubmit(
     payload: CampaignWriteRequest,
@@ -68,7 +86,10 @@ export default function NewCampaignPage() {
         </Link>
       }
     >
-      {userQuery.isLoading || batchesQuery.isLoading || actionsQuery.isLoading ? (
+      {userQuery.isLoading ||
+      batchesQuery.isLoading ||
+      actionsQuery.isLoading ||
+      waitingForSegment ? (
         <PanelSkeleton />
       ) : batchesQuery.isError || actionsQuery.isError ? (
         (() => {
@@ -102,17 +123,47 @@ export default function NewCampaignPage() {
           }
         />
       ) : (
-        <CampaignBuilderForm
-          mode="create"
-          completedBatches={completedBatches}
-          catalogActions={catalogActions}
-          isSubmitting={isRunningFlow}
-          submitError={submitError}
-          onSubmit={(payload, runPreviewAfter) => {
-            void handleSubmit(payload, runPreviewAfter);
-          }}
-        />
+        <div className="space-y-4">
+          {matchedSegment && (
+            <div
+              role="status"
+              className="rounded-[8px] border border-[#93c5fd] bg-[#eff6ff] px-4 py-3 text-xs text-[#1e40af]"
+            >
+              Pre-filled from segment{" "}
+              <span className="font-semibold">{matchedSegment.name}</span> (
+              {matchedSegment.description}). Adjust budget, actions, or
+              eligibility rules as needed before previewing.
+            </div>
+          )}
+
+          <CampaignBuilderForm
+            key={matchedSegment ? `seg-${matchedSegment.key}` : "new-campaign"}
+            mode="create"
+            completedBatches={completedBatches}
+            catalogActions={catalogActions}
+            segmentPrefill={matchedSegment?.campaign_prefill ?? null}
+            isSubmitting={isRunningFlow}
+            submitError={submitError}
+            onSubmit={(payload, runPreviewAfter) => {
+              void handleSubmit(payload, runPreviewAfter);
+            }}
+          />
+        </div>
       )}
     </AppShell>
+  );
+}
+
+export default function NewCampaignPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-7xl p-6">
+          <KpiRowSkeleton />
+        </div>
+      }
+    >
+      <NewCampaignContent />
+    </Suspense>
   );
 }

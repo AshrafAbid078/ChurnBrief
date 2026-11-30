@@ -8,14 +8,15 @@ import {
   extractValidationErrorDetails,
   getBatchTemplateUrl,
 } from "@/lib/api/client";
-import { useUploadBatchMutation } from "@/lib/api/queries";
+import { usePreviewBatchMutation, useUploadBatchMutation } from "@/lib/api/queries";
 import type {
   BatchItemResponse,
+  BatchPreviewResponse,
   BatchUploadResponse,
   UserRole,
   ValidationErrorItemSchema,
 } from "@/lib/api/types";
-import { formatFileSize, formatInteger } from "@/lib/format";
+import { formatDateTime, formatFileSize, formatInteger } from "@/lib/format";
 import { BATCH_UI_LABELS } from "@/lib/labels";
 
 const MAX_CLIENT_UPLOAD_BYTES = 20 * 1024 * 1024;
@@ -53,8 +54,13 @@ export function BatchUploadPanel({
   const [uploadPercent, setUploadPercent] = useState(0);
   const [clientWarning, setClientWarning] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<FeedbackState>({ kind: "idle" });
+  const [previewData, setPreviewData] = useState<BatchPreviewResponse | null>(null);
+  const [columnMapping, setColumnMapping] = useState<Record<string, string>>({});
+  const [mappingDirty, setMappingDirty] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
 
   const uploadMutation = useUploadBatchMutation();
+  const previewMutation = usePreviewBatchMutation();
 
   if (role !== "analyst") {
     return (
@@ -103,6 +109,10 @@ export function BatchUploadPanel({
   function selectFile(file: File | null) {
     setFeedback({ kind: "idle" });
     setUploadPercent(0);
+    setPreviewData(null);
+    setColumnMapping({});
+    setMappingDirty(false);
+    setPreviewError(null);
     if (!file) {
       setSelectedFile(null);
       setClientWarning(null);
@@ -144,9 +154,39 @@ export function BatchUploadPanel({
     setSelectedFile(null);
     setClientWarning(null);
     setUploadPercent(0);
+    setPreviewData(null);
+    setColumnMapping({});
+    setMappingDirty(false);
+    setPreviewError(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
+  }
+
+  function handleRunPreview(explicitMapping?: Record<string, string>) {
+    if (!selectedFile || previewMutation.isPending || uploadMutation.isPending) {
+      return;
+    }
+    const warning = validatePickedFile(selectedFile);
+    if (warning) {
+      setClientWarning(warning);
+      return;
+    }
+    setPreviewError(null);
+    setFeedback({ kind: "idle" });
+    previewMutation.mutate(
+      { file: selectedFile, columnMapping: explicitMapping },
+      {
+        onSuccess: (result) => {
+          setPreviewData(result);
+          setColumnMapping(result.applied_mapping);
+          setMappingDirty(false);
+        },
+        onError: (err) => {
+          setPreviewError(formatApiErrorMessage(err).description);
+        },
+      }
+    );
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -165,9 +205,15 @@ export function BatchUploadPanel({
     setFeedback({ kind: "idle" });
     setUploadPercent(1);
 
+    const activeMapping =
+      previewData && Object.keys(columnMapping).length > 0
+        ? columnMapping
+        : undefined;
+
     uploadMutation.mutate(
       {
         file: selectedFile,
+        columnMapping: activeMapping,
         onProgress: (progress) => {
           setUploadPercent(Math.max(1, progress.percent));
         },
@@ -327,12 +373,36 @@ export function BatchUploadPanel({
 
         <div className="flex flex-wrap items-center gap-3">
           <button
+            type="button"
+            disabled={
+              !selectedFile ||
+              Boolean(clientWarning) ||
+              isUploading ||
+              previewMutation.isPending
+            }
+            onClick={() => handleRunPreview(previewData ? columnMapping : undefined)}
+            className="workspace-button inline-flex min-h-11 items-center justify-center rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-sm font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {previewMutation.isPending
+              ? "Previewing..."
+              : previewData
+                ? "Re-run preview with mapping"
+                : "Preview & map columns"}
+          </button>
+
+          <button
             type="submit"
             disabled={!selectedFile || Boolean(clientWarning) || isUploading}
             className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[6px] bg-[var(--accent-primary)] px-4 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[var(--accent-primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <UploadIcon className="h-4 w-4 shrink-0" />
-            <span>{isUploading ? "Uploading..." : "Upload and score CSV"}</span>
+            <span>
+              {isUploading
+                ? "Uploading..."
+                : previewData
+                  ? "Submit mapped CSV for scoring"
+                  : "Upload and score CSV"}
+            </span>
           </button>
 
           {selectedFile && !isUploading && (
@@ -346,6 +416,189 @@ export function BatchUploadPanel({
           )}
         </div>
       </form>
+
+      {previewError && (
+        <div
+          role="alert"
+          className="mt-4 rounded-[8px] border border-[#fca5a5] bg-[#fef2f2] px-4 py-3 text-sm text-[#991b1b]"
+        >
+          {previewError}
+        </div>
+      )}
+
+      {previewData && (
+        <section
+          aria-label="CSV import preview"
+          className="mt-5 space-y-4 rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-canvas)] p-4"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
+                Import Preview (no batch created yet)
+              </h3>
+              <p className="mt-0.5 text-xs tabular-nums text-[var(--ink-muted)]">
+                {previewData.filename} · {formatInteger(previewData.row_count)}{" "}
+                rows · SHA-256{" "}
+                <span className="font-mono">
+                  {previewData.file_sha256.slice(0, 16)}
+                </span>
+              </p>
+            </div>
+            <span
+              className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                previewData.is_valid
+                  ? "border-[#86efac] bg-[#f0fdf4] text-[#166534]"
+                  : "border-[#fca5a5] bg-[#fef2f2] text-[#991b1b]"
+              }`}
+            >
+              {previewData.is_valid
+                ? "Valid — ready to submit"
+                : `${formatInteger(previewData.total_errors)} validation ${
+                    previewData.total_errors === 1 ? "error" : "errors"
+                  }`}
+            </span>
+          </div>
+
+          {previewData.is_exact_duplicate && (
+            <div
+              role="alert"
+              aria-label="Duplicate file warning"
+              className="rounded-[8px] border border-[#fcd34d] bg-[#fffbeb] px-4 py-3 text-xs text-[#92400e]"
+            >
+              <p className="font-semibold">
+                Exact repeat upload detected (matching file SHA-256 checksum)
+              </p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                {previewData.duplicate_batches.map((match) => (
+                  <li key={match.batch_id}>
+                    {match.filename} · {match.status} ·{" "}
+                    {formatDateTime(match.created_at)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {previewData.source_columns.length > 0 && (
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+                  Column Mapping to Strict Telco Schema
+                </h4>
+                {mappingDirty && (
+                  <button
+                    type="button"
+                    onClick={() => handleRunPreview(columnMapping)}
+                    disabled={previewMutation.isPending}
+                    className="inline-flex min-h-9 items-center rounded-[6px] bg-[var(--accent-primary)] px-3 text-xs font-semibold text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
+                  >
+                    Apply mapping &amp; re-validate
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                {[
+                  ...previewData.required_columns,
+                  ...previewData.optional_columns,
+                ].map((targetCol) => {
+                  const isOptional =
+                    previewData.optional_columns.includes(targetCol);
+                  const currentSource = columnMapping[targetCol] ?? "";
+                  return (
+                    <label
+                      key={targetCol}
+                      className="flex flex-col gap-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2 text-xs"
+                    >
+                      <span className="font-mono font-semibold text-[var(--ink-primary)]">
+                        {targetCol}
+                        {isOptional ? (
+                          <span className="ml-1 font-sans font-normal text-[var(--ink-muted)]">
+                            (opt)
+                          </span>
+                        ) : null}
+                      </span>
+                      <select
+                        aria-label={`Map column ${targetCol}`}
+                        value={currentSource}
+                        onChange={(e) => {
+                          const nextVal = e.target.value;
+                          setColumnMapping((prev) => {
+                            const updated = { ...prev };
+                            if (!nextVal) {
+                              delete updated[targetCol];
+                            } else {
+                              updated[targetCol] = nextVal;
+                            }
+                            return updated;
+                          });
+                          setMappingDirty(true);
+                        }}
+                        className="h-9 rounded border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 text-xs text-[var(--ink-primary)]"
+                      >
+                        <option value="">
+                          {isOptional ? "Not mapped (optional)" : "Unmapped"}
+                        </option>
+                        {previewData.source_columns.map((src) => (
+                          <option key={src} value={src}>
+                            {src}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {previewData.errors.length > 0 && (
+            <div className="space-y-1.5">
+              <h4 className="text-xs font-semibold uppercase tracking-wide text-[#991b1b]">
+                Invalid Rows &amp; Schema Errors ({previewData.errors.length}{" "}
+                shown of {formatInteger(previewData.total_errors)})
+              </h4>
+              <div
+                className="data-table-scroll max-h-56 overflow-y-auto rounded-[6px] border border-[#fca5a5] bg-[var(--bg-surface)]"
+                role="region"
+                aria-label="Preview validation errors"
+                tabIndex={0}
+              >
+                <table className="w-full min-w-[540px] border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-[var(--border-subtle)] bg-[#fef2f2] font-semibold text-[#991b1b]">
+                      <th scope="col" className="w-16 px-3 py-2 text-right">
+                        Row
+                      </th>
+                      <th scope="col" className="w-40 px-3 py-2">
+                        Column
+                      </th>
+                      <th scope="col" className="px-3 py-2">
+                        Message
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-subtle)]">
+                    {previewData.errors.map((err, idx) => (
+                      <tr key={`${err.row ?? "f"}-${err.column}-${idx}`}>
+                        <td className="px-3 py-1.5 text-right font-mono tabular-nums text-[var(--ink-muted)]">
+                          {err.row ?? "—"}
+                        </td>
+                        <td className="px-3 py-1.5 font-mono text-[var(--ink-primary)]">
+                          {err.column}
+                        </td>
+                        <td className="px-3 py-1.5 text-[var(--ink-secondary)]">
+                          {err.message}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       {feedback.kind === "queued" && (() => {
         const liveBatch = liveBatches?.find(

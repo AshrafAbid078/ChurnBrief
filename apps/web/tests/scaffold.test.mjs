@@ -14,13 +14,17 @@ test("ChurnBrief web scaffold directories and M1 pages exist", () => {
     "src/app/batches/page.tsx",
     "src/app/customers/page.tsx",
     "src/app/customers/[id]/page.tsx",
+    "src/app/segments/page.tsx",
     "src/app/campaigns/page.tsx",
     "src/app/campaigns/new/page.tsx",
+    "src/app/campaigns/compare/page.tsx",
     "src/app/campaigns/[id]/page.tsx",
     "src/app/model/page.tsx",
     "src/components/AppShell.tsx",
     "src/components/Providers.tsx",
     "src/components/campaigns/AssumptionsPanel.tsx",
+    "src/components/campaigns/CampaignComparisonView.tsx",
+    "src/components/campaigns/CampaignOutcomesPanel.tsx",
     "src/components/campaigns/CampaignPreviewResults.tsx",
     "src/components/forms/CampaignBuilderForm.tsx",
     "src/components/ui/Badges.tsx",
@@ -122,8 +126,20 @@ test("Campaign client, labels, and eligibility whitelist meet M3 contract", () =
   assert.match(labelsSource, /CAMPAIGN_STATUS_LABELS/);
   assert.match(labelsSource, /CAMPAIGN_LABELS/);
   assert.match(clientSource, /\/api\/v1\/campaigns/);
+  assert.match(clientSource, /\/api\/v1\/campaigns\/compare/);
+  assert.match(clientSource, /\/duplicate/);
+  assert.match(clientSource, /\/return/);
+  assert.match(clientSource, /\/report\.pdf/);
+  assert.match(clientSource, /\/outcomes\/initialize/);
+  assert.match(clientSource, /\/api\/v1\/batches\/preview/);
+  assert.match(clientSource, /\/segments/);
   assert.match(clientSource, /\/api\/v1\/actions/);
   assert.match(clientSource, /\/export/);
   assert.match(queriesSource, /useApproveCampaignMutation/);
+  assert.match(queriesSource, /useReturnCampaignMutation/);
   assert.match(queriesSource, /usePreviewCampaignMutation/);
+  assert.match(queriesSource, /useDuplicateCampaignMutation/);
+  assert.match(queriesSource, /useCampaignComparison/);
+  assert.match(queriesSource, /useBatchSegments/);
+  assert.match(queriesSource, /useCampaignOutcomes/);
 });

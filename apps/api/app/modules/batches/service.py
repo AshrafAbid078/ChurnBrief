@@ -13,10 +13,14 @@ from app.modules.batches.models import ModelVersion, UploadBatch
 from app.modules.batches.schemas import (
     BatchItemResponse,
     BatchListResponse,
+    BatchSegmentsResponse,
     BatchSummaryResponse,
     ContractExposureItem,
+    CustomerSegmentItem,
     HistogramBin,
     RiskThresholds,
+    SegmentCampaignPrefill,
+    SegmentExplorerFilters,
     TierCounts,
     TopRiskCustomerItem,
 )
@@ -52,13 +56,17 @@ def _to_batch_item(
     )
 
 
-def list_batches(db: Session, *, page: int, page_size: int) -> BatchListResponse:
+def list_batches(
+    db: Session, *, page: int, page_size: int, status: str | None = None
+) -> BatchListResponse:
     """Return paginated batches ordered newest first."""
-    total = int(db.execute(select(func.count(UploadBatch.id))).scalar_one() or 0)
+    filters = [UploadBatch.status == status] if status is not None else []
+    total = int(db.execute(select(func.count(UploadBatch.id)).where(*filters)).scalar_one() or 0)
     rows = db.execute(
         select(UploadBatch, ModelVersion.version)
         .outerjoin(ModelVersion, UploadBatch.model_version_id == ModelVersion.id)
-        .order_by(UploadBatch.created_at.desc())
+        .where(*filters)
+        .order_by(UploadBatch.created_at.desc(), UploadBatch.id.desc())
         .offset((page - 1) * page_size)
         .limit(page_size)
     ).all()
@@ -238,4 +246,261 @@ def get_batch_summary(
         histogram=histogram,
         revenue_at_risk_by_contract=by_contract,
         top_high_risk_customers=top_customers,
+    )
+
+
+def get_batch_segments(
+    db: Session,
+    *,
+    batch_id: uuid.UUID,
+    settings: Settings,
+) -> BatchSegmentsResponse:
+    """Compute named descriptive customer segments by contract, tenure, and predicted risk."""
+    row = db.execute(
+        select(UploadBatch, ModelVersion.version)
+        .outerjoin(ModelVersion, UploadBatch.model_version_id == ModelVersion.id)
+        .where(UploadBatch.id == batch_id)
+    ).one_or_none()
+    if row is None:
+        raise AppError(status_code=404, code=ErrorCode.NOT_FOUND, message="Batch not found")
+
+    batch, mv_ver = row
+    if batch.status != "completed" or batch.model_version_id is None or mv_ver is None:
+        raise AppError(
+            status_code=409,
+            code=ErrorCode.CONFLICT,
+            message=f"Customer segments are unavailable while batch status is {batch.status!r}",
+        )
+
+    high_t = settings.risk_high_threshold
+    med_t = settings.risk_medium_threshold
+    exposure_expr = Prediction.churn_probability * Customer.monthly_charges * 12
+
+    segment_expr = case(
+        (
+            (Prediction.churn_probability >= high_t)
+            & (Customer.contract == "Month-to-month")
+            & (Customer.tenure <= 12),
+            "high_risk_mtm_early",
+        ),
+        (
+            (Prediction.churn_probability >= high_t)
+            & (Customer.contract == "Month-to-month")
+            & (Customer.tenure > 12),
+            "high_risk_mtm_tenured",
+        ),
+        (
+            Prediction.churn_probability >= high_t,
+            "high_risk_annual",
+        ),
+        (
+            (Prediction.churn_probability >= med_t)
+            & (Customer.contract == "Month-to-month"),
+            "medium_risk_mtm",
+        ),
+        (
+            Prediction.churn_probability >= med_t,
+            "medium_risk_annual",
+        ),
+        else_="low_risk_base",
+    )
+
+    agg_rows = db.execute(
+        select(
+            segment_expr.label("seg_key"),
+            func.count(Customer.id),
+            func.coalesce(func.avg(Prediction.churn_probability), 0.0),
+            func.coalesce(func.avg(Customer.monthly_charges), 0.0),
+            func.coalesce(func.avg(Customer.tenure), 0.0),
+            func.coalesce(func.sum(exposure_expr), 0.0),
+        )
+        .join(Prediction, Prediction.customer_id == Customer.id)
+        .where(
+            Customer.batch_id == batch.id,
+            Prediction.model_version_id == batch.model_version_id,
+        )
+        .group_by("seg_key")
+    ).all()
+
+    stats_by_key = {
+        str(seg_key): (
+            int(cnt or 0),
+            float(avg_p or 0.0),
+            float(avg_mc or 0.0),
+            float(avg_ten or 0.0),
+            float(rar or 0.0),
+        )
+        for seg_key, cnt, avg_p, avg_mc, avg_ten, rar in agg_rows
+    }
+    total_customers = sum(item[0] for item in stats_by_key.values())
+    total_rar = sum(item[4] for item in stats_by_key.values())
+
+    definitions: list[
+        tuple[str, str, str, SegmentExplorerFilters, SegmentCampaignPrefill]
+    ] = [
+        (
+            "high_risk_mtm_early",
+            "High-Risk Early Month-to-Month",
+            (
+                f"Month-to-month customers with tenure <= 12 months and "
+                f"predicted risk >= {high_t:.0%}."
+            ),
+            SegmentExplorerFilters(
+                batch_id=batch.id,
+                tier="high",
+                contract="Month-to-month",
+                min_tenure=0,
+                max_tenure=12,
+            ),
+            SegmentCampaignPrefill(
+                batch_id=batch.id,
+                name="High-Risk Early Month-to-Month Plan",
+                min_probability=high_t,
+                eligibility=[
+                    {"field": "Contract", "op": "eq", "value": "Month-to-month"},
+                    {"field": "tenure", "op": "lte", "value": 12},
+                ],
+            ),
+        ),
+        (
+            "high_risk_mtm_tenured",
+            "High-Risk Established Month-to-Month",
+            (
+                f"Month-to-month customers with tenure >= 13 months and "
+                f"predicted risk >= {high_t:.0%}."
+            ),
+            SegmentExplorerFilters(
+                batch_id=batch.id,
+                tier="high",
+                contract="Month-to-month",
+                min_tenure=13,
+                max_tenure=None,
+            ),
+            SegmentCampaignPrefill(
+                batch_id=batch.id,
+                name="High-Risk Established Month-to-Month Plan",
+                min_probability=high_t,
+                eligibility=[
+                    {"field": "Contract", "op": "eq", "value": "Month-to-month"},
+                    {"field": "tenure", "op": "gte", "value": 13},
+                ],
+            ),
+        ),
+        (
+            "high_risk_annual",
+            "High-Risk Annual & Two-Year",
+            f"One-year or two-year contract customers with predicted risk >= {high_t:.0%}.",
+            SegmentExplorerFilters(
+                batch_id=batch.id,
+                tier="high",
+                contract="One year,Two year",
+                min_tenure=None,
+                max_tenure=None,
+            ),
+            SegmentCampaignPrefill(
+                batch_id=batch.id,
+                name="High-Risk Annual & Two-Year Plan",
+                min_probability=high_t,
+                eligibility=[
+                    {"field": "Contract", "op": "in", "value": ["One year", "Two year"]},
+                ],
+            ),
+        ),
+        (
+            "medium_risk_mtm",
+            "Medium-Risk Month-to-Month",
+            (
+                f"Month-to-month customers with predicted risk between "
+                f"{med_t:.0%} and {high_t:.0%}."
+            ),
+            SegmentExplorerFilters(
+                batch_id=batch.id,
+                tier="medium",
+                contract="Month-to-month",
+                min_tenure=None,
+                max_tenure=None,
+            ),
+            SegmentCampaignPrefill(
+                batch_id=batch.id,
+                name="Medium-Risk Month-to-Month Plan",
+                min_probability=med_t,
+                eligibility=[
+                    {"field": "Contract", "op": "eq", "value": "Month-to-month"},
+                    {"field": "probability", "op": "between", "value": [med_t, high_t]},
+                ],
+            ),
+        ),
+        (
+            "medium_risk_annual",
+            "Medium-Risk Annual & Two-Year",
+            (
+                f"One-year or two-year contract customers with predicted risk between "
+                f"{med_t:.0%} and {high_t:.0%}."
+            ),
+            SegmentExplorerFilters(
+                batch_id=batch.id,
+                tier="medium",
+                contract="One year,Two year",
+                min_tenure=None,
+                max_tenure=None,
+            ),
+            SegmentCampaignPrefill(
+                batch_id=batch.id,
+                name="Medium-Risk Annual & Two-Year Plan",
+                min_probability=med_t,
+                eligibility=[
+                    {"field": "Contract", "op": "in", "value": ["One year", "Two year"]},
+                    {"field": "probability", "op": "between", "value": [med_t, high_t]},
+                ],
+            ),
+        ),
+        (
+            "low_risk_base",
+            "Low-Risk Stable Base",
+            f"Customers across all contracts with predicted churn risk below {med_t:.0%}.",
+            SegmentExplorerFilters(
+                batch_id=batch.id,
+                tier="low",
+                contract=None,
+                min_tenure=None,
+                max_tenure=None,
+            ),
+            SegmentCampaignPrefill(
+                batch_id=batch.id,
+                name="Low-Risk Stable Base Plan",
+                min_probability=0.0,
+                eligibility=[
+                    {"field": "probability", "op": "lte", "value": med_t},
+                ],
+            ),
+        ),
+    ]
+
+    segments: list[CustomerSegmentItem] = []
+    for key, name, description, explorer_filters, campaign_prefill in definitions:
+        cnt, avg_p, avg_mc, avg_ten, rar = stats_by_key.get(key, (0, 0.0, 0.0, 0.0, 0.0))
+        segments.append(
+            CustomerSegmentItem(
+                key=key,
+                name=name,
+                description=description,
+                customer_count=cnt,
+                share_of_batch=(cnt / total_customers) if total_customers > 0 else 0.0,
+                avg_probability=avg_p,
+                avg_monthly_charges=avg_mc,
+                avg_tenure=avg_ten,
+                annualized_revenue_exposure=rar,
+                explorer_filters=explorer_filters,
+                campaign_prefill=campaign_prefill,
+            )
+        )
+
+    return BatchSegmentsResponse(
+        batch_id=batch.id,
+        filename=batch.filename,
+        model_version=mv_ver,
+        total_customers=total_customers,
+        total_revenue_at_risk=total_rar,
+        thresholds=RiskThresholds(high=high_t, medium=med_t),
+        segments=segments,
     )
