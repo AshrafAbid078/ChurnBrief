@@ -5,7 +5,6 @@ import {
   BarChart,
   CartesianGrid,
   ResponsiveContainer,
-  Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
@@ -13,6 +12,7 @@ import type { GlobalShapEntry } from "@/lib/api/types";
 import { formatFeatureName } from "@/lib/format";
 import { SHAP_LABELS } from "@/lib/labels";
 import { EvidenceBadge } from "../ui/Badges";
+import { barTooltipCursor, ChartTooltip } from "./ChartTooltip";
 
 export function GlobalShapChart({ entries }: { entries: GlobalShapEntry[] }) {
   const sorted = [...entries].sort(
@@ -48,11 +48,11 @@ export function GlobalShapChart({ entries }: { entries: GlobalShapEntry[] }) {
             layout="vertical"
             margin={{ top: 4, right: 16, left: 8, bottom: 4 }}
           >
-            <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" horizontal={false} />
+            <CartesianGrid stroke="var(--border-subtle)" strokeDasharray="3 3" horizontal={false} />
             <XAxis
               type="number"
-              tick={{ fill: "#475569", fontSize: 11 }}
-              axisLine={{ stroke: "#cbd5e1" }}
+              tick={{ fill: "var(--ink-muted)", fontSize: 12 }}
+              axisLine={{ stroke: "var(--border-strong)" }}
               tickLine={false}
               tickFormatter={(v) => Number(v).toFixed(2)}
             />
@@ -60,24 +60,20 @@ export function GlobalShapChart({ entries }: { entries: GlobalShapEntry[] }) {
               type="category"
               dataKey="label"
               width={148}
-              tick={{ fill: "#334155", fontSize: 11 }}
+              tick={{ fill: "var(--ink-secondary)", fontSize: 12 }}
               axisLine={false}
               tickLine={false}
             />
-            <Tooltip
+            <ChartTooltip
+              cursor={barTooltipCursor}
               formatter={(value) => [
                 `${Number(value ?? 0).toFixed(4)} mean |log-odds|`,
                 "Importance",
               ]}
-              contentStyle={{
-                borderRadius: "8px",
-                borderColor: "#cbd5e1",
-                fontSize: "12px",
-              }}
             />
             <Bar
               dataKey="meanAbsShap"
-              fill="#1e40af"
+              fill="var(--accent-primary)"
               radius={[0, 4, 4, 0]}
               barSize={16}
               isAnimationActive={false}

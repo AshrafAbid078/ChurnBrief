@@ -35,7 +35,7 @@ export default function ModelInfoPage() {
   return (
     <AppShell
       title="Model Card & Evaluation"
-      subtitle="Active promoted model bundle, held-out test metrics, calibration curve, global SHAP importance, and dataset limitations."
+      subtitle="See how the current model performed on test data and which factors influenced its predictions most."
       actions={<EvidenceBadge kind="predicted" />}
     >
       {modelQuery.isLoading ? (
@@ -69,7 +69,7 @@ export default function ModelInfoPage() {
                   {metrics.calibration_selection?.selected_method ?? "Unavailable"}
                 </p>
               </div>
-              <span className="rounded-full border border-[#bfdbfe] bg-[#eff6ff] px-3 py-1 font-mono text-xs font-semibold text-[#1e40af]">
+              <span className="rounded-full border border-[var(--border-strong)] bg-[var(--accent-soft)] px-3 py-1 font-mono text-xs font-semibold text-[var(--accent-primary)]">
                 {model.model_family}
               </span>
             </div>
@@ -288,11 +288,11 @@ export default function ModelInfoPage() {
           </section>
 
           {/* Static snapshot & non-causal limitations */}
-          <section className="rounded-[10px] border border-[#fcd34d] bg-[#fffbeb] p-5">
-            <h2 className="text-[17px] font-semibold text-[#92400e]">
+          <section className="rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-chrome)] p-5">
+            <h2 className="text-[17px] font-semibold text-[var(--ink-secondary)]">
               {MODEL_LABELS.snapshotTitle}
             </h2>
-            <ul className="mt-3 max-w-[75ch] list-disc space-y-1.5 pl-5 text-sm text-[#78350f]">
+            <ul className="mt-3 max-w-[75ch] list-disc space-y-1.5 pl-5 text-sm text-[var(--ink-primary)]">
               {model.limitations.map((limitation) => (
                 <li key={limitation}>{limitation}</li>
               ))}

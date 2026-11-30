@@ -545,7 +545,7 @@ export function CampaignBuilderForm({
               Completed batch (pins model version)
             </label>
             {completedBatches.length === 0 ? (
-              <p className="mt-2 text-xs text-[#991b1b]">
+              <p className="mt-2 text-xs text-[var(--ink-primary)]">
                 No completed batches available.{" "}
                 <Link href="/batches" className="underline">
                   Upload and score a CSV batch first
@@ -588,7 +588,7 @@ export function CampaignBuilderForm({
               onChange={(e) => setBudget(e.target.value)}
               className="mt-1 h-11 w-full rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm tabular-nums text-[var(--ink-primary)]"
             />
-            <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
+            <p className="mt-1 text-xs text-[var(--ink-muted)]">
               Max total campaign spend
             </p>
           </div>
@@ -611,7 +611,7 @@ export function CampaignBuilderForm({
               onChange={(e) => setMargin(e.target.value)}
               className="mt-1 h-11 w-full rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm tabular-nums text-[var(--ink-primary)]"
             />
-            <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
+            <p className="mt-1 text-xs text-[var(--ink-muted)]">
               {EVIDENCE_LABELS.assumed} (default 0.30)
             </p>
           </div>
@@ -634,7 +634,7 @@ export function CampaignBuilderForm({
               onChange={(e) => setHorizonMonths(e.target.value)}
               className="mt-1 h-11 w-full rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm tabular-nums text-[var(--ink-primary)]"
             />
-            <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
+            <p className="mt-1 text-xs text-[var(--ink-muted)]">
               {EVIDENCE_LABELS.assumed} (default 12)
             </p>
           </div>
@@ -657,7 +657,7 @@ export function CampaignBuilderForm({
               onChange={(e) => setMinProbability(e.target.value)}
               className="mt-1 h-11 w-full rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm tabular-nums text-[var(--ink-primary)]"
             />
-            <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
+            <p className="mt-1 text-xs text-[var(--ink-muted)]">
               {EVIDENCE_LABELS.predicted} eligibility cutoff
             </p>
           </div>
@@ -729,7 +729,7 @@ export function CampaignBuilderForm({
                   className="workspace-button inline-flex min-h-11 items-center gap-1.5 rounded-[6px] px-3 text-xs font-medium"
                 >
                   <span>+ {cat.name}</span>
-                  <span className="font-mono text-[11px] tabular-nums text-[var(--ink-muted)]">
+                  <span className="font-mono text-xs tabular-nums text-[var(--ink-muted)]">
                     ({formatCurrency(cat.default_cost)} ·{" "}
                     {formatPercent(cat.default_save_rate, 0)})
                   </span>
@@ -794,7 +794,7 @@ export function CampaignBuilderForm({
                 <button
                   type="submit"
                   disabled={createActionMutation.isPending}
-                  className="inline-flex min-h-11 items-center rounded-[6px] bg-[var(--accent-primary)] px-4 text-xs font-semibold text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
+                  className="inline-flex min-h-11 items-center rounded-[6px] bg-[var(--accent-primary)] px-4 text-xs font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
                 >
                   {createActionMutation.isPending
                     ? "Saving..."
@@ -802,7 +802,7 @@ export function CampaignBuilderForm({
                 </button>
               </div>
               {createActionMutation.isError && (
-                <p role="alert" className="text-xs text-[#991b1b]">
+                <p role="alert" className="text-xs text-[var(--ink-primary)]">
                   {formatApiErrorMessage(createActionMutation.error).description}
                 </p>
               )}
@@ -821,7 +821,7 @@ export function CampaignBuilderForm({
                 <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
                   Action #{actIdx + 1}
                   {act.catalog_action_id ? (
-                    <span className="ml-2 rounded bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-muted)] ring-1 ring-inset ring-[var(--border-subtle)]">
+                    <span className="ml-2 rounded bg-[var(--bg-surface)] px-2 py-0.5 text-xs font-medium text-[var(--ink-muted)] ring-1 ring-inset ring-[var(--border-subtle)]">
                       Catalog snapshot
                     </span>
                   ) : null}
@@ -830,7 +830,7 @@ export function CampaignBuilderForm({
                   <button
                     type="button"
                     onClick={() => removeAction(act.id)}
-                    className="inline-flex min-h-11 items-center gap-1 rounded-[6px] border border-[#fca5a5] bg-[#fef2f2] px-2.5 text-xs font-semibold text-[#991b1b] hover:bg-[#fee2e2]"
+                    className="inline-flex min-h-11 items-center gap-1 rounded-[6px] border border-[var(--control-border)] bg-[var(--bg-chrome)] px-2.5 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
                   >
                     <CloseIcon className="h-3.5 w-3.5" />
                     <span>Remove</span>
@@ -1096,7 +1096,7 @@ export function CampaignBuilderForm({
                             type="button"
                             onClick={() => removeRule(act.id, rule.id)}
                             aria-label="Remove eligibility rule"
-                            className="ml-auto inline-flex h-11 w-11 items-center justify-center rounded-[6px] border border-[var(--border-subtle)] text-[var(--ink-muted)] hover:bg-[var(--bg-hover)] hover:text-[#991b1b]"
+                            className="ml-auto inline-flex h-11 w-11 items-center justify-center rounded-[6px] border border-[var(--border-subtle)] text-[var(--ink-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
                           >
                             <CloseIcon className="h-4 w-4" />
                           </button>
@@ -1114,7 +1114,7 @@ export function CampaignBuilderForm({
       {clientError && (
         <div
           role="alert"
-          className="rounded-[8px] border border-[#fca5a5] bg-[#fef2f2] px-4 py-3 text-sm text-[#991b1b]"
+          className="rounded-[8px] border border-[var(--control-border)] bg-[var(--bg-chrome)] px-4 py-3 text-sm text-[var(--ink-primary)]"
         >
           {clientError}
         </div>
@@ -1123,7 +1123,7 @@ export function CampaignBuilderForm({
       {parsedSubmitError && (
         <div
           role="alert"
-          className="rounded-[8px] border border-[#fca5a5] bg-[#fef2f2] px-4 py-3 text-sm text-[#991b1b]"
+          className="rounded-[8px] border border-[var(--control-border)] bg-[var(--bg-chrome)] px-4 py-3 text-sm text-[var(--ink-primary)]"
         >
           <p className="font-semibold">{parsedSubmitError.title}</p>
           <p className="mt-0.5 text-xs">{parsedSubmitError.description}</p>
@@ -1162,7 +1162,7 @@ export function CampaignBuilderForm({
             type="button"
             disabled={isSubmitting || completedBatches.length === 0}
             onClick={() => triggerSubmit(true)}
-            className="inline-flex min-h-11 items-center rounded-[6px] bg-[var(--accent-primary)] px-4 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[var(--accent-primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-11 items-center rounded-[6px] bg-[var(--accent-primary)] px-4 text-sm font-semibold text-[var(--on-accent)] transition-colors duration-150 hover:bg-[var(--accent-primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isSubmitting
               ? "Running preview..."

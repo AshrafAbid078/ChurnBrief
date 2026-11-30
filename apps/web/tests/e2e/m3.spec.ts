@@ -42,7 +42,7 @@ async function signIn(page: Page, email: string, password: string) {
     page.getByRole("heading", { name: "Sign in to ChurnBrief" })
   ).toBeVisible();
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/dashboard/);
 }
@@ -81,6 +81,12 @@ test.describe("M3 End-to-End Campaign Lifecycle", () => {
     await expect(
       page.getByText("Assumed, not measured", { exact: false }).first()
     ).toBeVisible();
+
+    const desktopViewport = page.viewportSize();
+    await page.setViewportSize({ width: 320, height: 800 });
+    await expect(page.getByRole("combobox", { name: "Filter by batch" }).locator("option").nth(1)).toBeAttached();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    if (desktopViewport) await page.setViewportSize(desktopViewport);
 
     await page.getByRole("link", { name: "New campaign" }).first().click();
     await expect(page).toHaveURL(/\/campaigns\/new$/);
@@ -159,7 +165,7 @@ test.describe("M3 End-to-End Campaign Lifecycle", () => {
       `${apiBaseUrl}/api/v1/campaigns/${campaignId}/approve`,
       {
         headers: {
-          Origin: "http://localhost:3000",
+          Origin: new URL(page.url()).origin,
           "X-CSRF-Token": csrfCookie!,
         },
       }

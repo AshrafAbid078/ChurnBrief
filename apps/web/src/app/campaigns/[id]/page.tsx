@@ -377,7 +377,7 @@ function CampaignDetailContent() {
                       type="button"
                       onClick={handleRunPreview}
                       disabled={previewPending || isEditing}
-                      className="inline-flex min-h-11 items-center gap-1.5 rounded-[6px] bg-[var(--accent-primary)] px-4 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[var(--accent-primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-[6px] bg-[var(--accent-primary)] px-4 text-sm font-semibold text-[var(--on-accent)] transition-colors duration-150 hover:bg-[var(--accent-primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <RefreshIcon className="h-4 w-4 shrink-0" />
                       <span>
@@ -405,7 +405,7 @@ function CampaignDetailContent() {
                     type="button"
                     onClick={handleApprove}
                     disabled={approveMutation.isPending || previewQueued}
-                    className="inline-flex min-h-11 items-center rounded-[6px] bg-[var(--accent-primary)] px-4 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[var(--accent-primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex min-h-11 items-center rounded-[6px] bg-[var(--accent-primary)] px-4 text-sm font-semibold text-[var(--on-accent)] transition-colors duration-150 hover:bg-[var(--accent-primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {approveMutation.isPending
                       ? "Approving..."
@@ -419,7 +419,7 @@ function CampaignDetailContent() {
                   <a
                     href={getCampaignExportCsvUrl(campaign.id)}
                     download={`campaign-${campaign.id}-approved.csv`}
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-[6px] bg-[var(--accent-primary)] px-4 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[var(--accent-primary-hover)]"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-[6px] bg-[var(--accent-primary)] px-4 text-sm font-semibold text-[var(--on-accent)] transition-colors duration-150 hover:bg-[var(--accent-primary-hover)]"
                   >
                     <DownloadIcon className="h-4 w-4 shrink-0" />
                     <span>Export approved CSV</span>
@@ -443,15 +443,15 @@ function CampaignDetailContent() {
                       Archive campaign
                     </button>
                   ) : (
-                    <div className="flex flex-wrap items-center gap-2 rounded-[6px] border border-[#fcd34d] bg-[#fffbeb] px-3 py-1">
-                      <span className="text-xs font-medium text-[#92400e]">
+                    <div className="flex flex-wrap items-center gap-2 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-chrome)] px-3 py-1">
+                      <span className="text-xs font-medium text-[var(--ink-secondary)]">
                         Archive closes CSV export.
                       </span>
                       <button
                         type="button"
                         onClick={handleArchive}
                         disabled={archiveMutation.isPending}
-                        className="inline-flex min-h-10 items-center rounded-[6px] border border-[#fca5a5] bg-[#fef2f2] px-3 text-xs font-semibold text-[#991b1b] hover:bg-[#fee2e2] disabled:opacity-50"
+                        className="inline-flex min-h-10 items-center rounded-[6px] border border-[var(--control-border)] bg-[var(--bg-chrome)] px-3 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-50"
                       >
                         {archiveMutation.isPending
                           ? "Archiving..."
@@ -475,16 +475,16 @@ function CampaignDetailContent() {
           {isManager && campaign.status === "previewed" && showReturnForm && (
             <section
               aria-label="Return campaign with comment"
-              className="rounded-[10px] border border-[#fcd34d] bg-[#fffbeb] p-5"
+              className="rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-chrome)] p-5"
             >
-              <h2 className="text-sm font-semibold text-[#92400e]">
+              <h2 className="text-sm font-semibold text-[var(--ink-secondary)]">
                 Return preview to Analyst for revision
               </h2>
-              <p className="mt-1 text-xs text-[#92400e]">
+              <p className="mt-1 text-xs text-[var(--ink-secondary)]">
                 Returning clears the frozen preview snapshot, writes an audit
                 entry, and requires a fresh preview before approval.
               </p>
-              <label className="mt-3 block text-xs font-semibold text-[#92400e]">
+              <label className="mt-3 block text-xs font-semibold text-[var(--ink-secondary)]">
                 <span>Manager feedback comment</span>
                 <textarea
                   rows={3}
@@ -492,7 +492,7 @@ function CampaignDetailContent() {
                   value={returnCommentDraft}
                   onChange={(e) => setReturnCommentDraft(e.target.value)}
                   placeholder="Describe requested budget, eligibility, or assumption revisions..."
-                  className="mt-1 w-full rounded-[6px] border border-[#fcd34d] bg-white px-3 py-2 text-sm text-[var(--ink-primary)]"
+                  className="mt-1 w-full rounded-[6px] border border-[var(--border-strong)] bg-white px-3 py-2 text-sm text-[var(--ink-primary)]"
                 />
               </label>
               <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -500,7 +500,7 @@ function CampaignDetailContent() {
                   type="button"
                   onClick={handleReturnWithComment}
                   disabled={returnMutation.isPending}
-                  className="inline-flex min-h-11 items-center rounded-[6px] border border-[#fca5a5] bg-[#fef2f2] px-4 text-sm font-semibold text-[#991b1b] hover:bg-[#fee2e2] disabled:opacity-50"
+                  className="inline-flex min-h-11 items-center rounded-[6px] border border-[var(--control-border)] bg-[var(--bg-chrome)] px-4 text-sm font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-50"
                 >
                   {returnMutation.isPending
                     ? "Returning..."
@@ -522,7 +522,7 @@ function CampaignDetailContent() {
             <section
               role="status"
               aria-label="Manager return feedback"
-              className="rounded-[10px] border border-[#fcd34d] bg-[#fffbeb] px-5 py-4 text-xs text-[#92400e]"
+              className="rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-chrome)] px-5 py-4 text-xs text-[var(--ink-secondary)]"
             >
               <p className="font-semibold">
                 Returned by {campaign.returned_by_email ?? "Manager"}
@@ -547,7 +547,7 @@ function CampaignDetailContent() {
           {duplicatedFrom && (
             <div
               role="status"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[#93c5fd] bg-[#eff6ff] px-4 py-3 text-xs text-[#1e40af]"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[var(--border-strong)] bg-[var(--accent-soft)] px-4 py-3 text-xs text-[var(--accent-primary)]"
             >
               <p className="max-w-[72ch] leading-relaxed">
                 Duplicated into an independent draft. Edit budget or action
@@ -556,7 +556,7 @@ function CampaignDetailContent() {
               </p>
               <Link
                 href={`/campaigns/compare?left=${encodeURIComponent(duplicatedFrom)}&right=${encodeURIComponent(campaign.id)}`}
-                className="inline-flex min-h-10 items-center whitespace-nowrap rounded-[6px] bg-[var(--accent-primary)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
+                className="inline-flex min-h-10 items-center whitespace-nowrap rounded-[6px] bg-[var(--accent-primary)] px-3.5 text-xs font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-primary-hover)]"
               >
                 Compare with original
               </Link>
@@ -567,7 +567,7 @@ function CampaignDetailContent() {
           {isAnalyst && campaign.status === "previewed" && (
             <div
               role="status"
-              className="rounded-[8px] border border-[#93c5fd] bg-[#eff6ff] px-4 py-3 text-xs text-[#1e40af]"
+              className="rounded-[8px] border border-[var(--border-strong)] bg-[var(--accent-soft)] px-4 py-3 text-xs text-[var(--accent-primary)]"
             >
               {CAMPAIGN_LABELS.managerApprovalHint}
             </div>
@@ -578,7 +578,7 @@ function CampaignDetailContent() {
             campaign.status === "archived") && (
             <div
               role="status"
-              className="rounded-[8px] border border-[#86efac] bg-[#f0fdf4] px-4 py-3 text-xs text-[#166534]"
+              className="rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-chrome)] px-4 py-3 text-xs text-[var(--ink-primary)]"
             >
               <p className="font-semibold">
                 {campaign.status === "approved"
@@ -619,7 +619,7 @@ function CampaignDetailContent() {
           {notice.kind === "success" && (
             <div
               role="status"
-              className="rounded-[8px] border border-[#86efac] bg-[#f0fdf4] px-4 py-3 text-sm text-[#166534]"
+              className="rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-chrome)] px-4 py-3 text-sm text-[var(--ink-primary)]"
             >
               <p className="font-semibold">{notice.title}</p>
               <p className="mt-0.5 text-xs">{notice.description}</p>
@@ -630,7 +630,7 @@ function CampaignDetailContent() {
             <section
               role="alert"
               aria-label="Campaign conflict"
-              className="rounded-[10px] border border-[#fcd34d] bg-[#fffbeb] p-5 text-sm text-[#92400e]"
+              className="rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-chrome)] p-5 text-sm text-[var(--ink-secondary)]"
             >
               <h2 className="font-semibold">
                 Preview out of date or concurrent update (409 Conflict)
@@ -656,7 +656,7 @@ function CampaignDetailContent() {
                       type="button"
                       onClick={handleRunPreview}
                       disabled={previewPending}
-                      className="inline-flex min-h-11 items-center rounded-[6px] bg-[var(--accent-primary)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
+                      className="inline-flex min-h-11 items-center rounded-[6px] bg-[var(--accent-primary)] px-3.5 text-xs font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
                     >
                       Preview again
                     </button>
@@ -668,7 +668,7 @@ function CampaignDetailContent() {
           {notice.kind === "error" && (
             <div
               role="alert"
-              className="rounded-[8px] border border-[#fca5a5] bg-[#fef2f2] px-4 py-3 text-sm text-[#991b1b]"
+              className="rounded-[8px] border border-[var(--control-border)] bg-[var(--bg-chrome)] px-4 py-3 text-sm text-[var(--ink-primary)]"
             >
               <p className="font-semibold">{notice.title}</p>
               <p className="mt-0.5 text-xs">{notice.description}</p>
@@ -746,7 +746,7 @@ function CampaignDetailContent() {
                     type="button"
                     onClick={handleRunPreview}
                     disabled={previewPending}
-                    className="inline-flex min-h-11 items-center rounded-[6px] bg-[var(--accent-primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
+                    className="inline-flex min-h-11 items-center rounded-[6px] bg-[var(--accent-primary)] px-4 text-sm font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
                   >
                     {previewPending
                       ? "Running preview..."

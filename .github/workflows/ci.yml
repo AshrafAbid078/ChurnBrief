@@ -114,7 +114,8 @@ jobs:
                 python scripts/run.py $task
                 if ($LASTEXITCODE -ne 0) { throw "Stack task $task failed" }
               }
-              pnpm --dir apps/web exec playwright test m2.spec.ts m3.spec.ts roadmap.spec.ts
+              # The full M1 workspace flow checks the local Telco benchmark metrics.
+              pnpm --dir apps/web exec playwright test m1.spec.ts m2.spec.ts m3.spec.ts roadmap.spec.ts --grep-invert 'M1 End-to-End Flow'
               if ($LASTEXITCODE -ne 0) { throw 'Browser smoke failed' }
             } finally {
               python scripts/run.py down

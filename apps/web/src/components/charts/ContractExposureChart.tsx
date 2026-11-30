@@ -5,7 +5,6 @@ import {
   BarChart,
   CartesianGrid,
   ResponsiveContainer,
-  Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
@@ -13,6 +12,7 @@ import type { ContractExposureItem } from "@/lib/api/types";
 import { formatCurrency, formatInteger, formatProbability } from "@/lib/format";
 import { EXPOSURE_LABELS } from "@/lib/labels";
 import { EvidenceBadge } from "../ui/Badges";
+import { barTooltipCursor, ChartTooltip } from "./ChartTooltip";
 
 const compactCurrency = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -37,16 +37,14 @@ export function ContractExposureChart({
   return (
     <section className="h-full rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-[var(--ink-primary)]">
-            {EXPOSURE_LABELS.revenueAtRiskTitle} by Contract
-          </h2>
-          <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
-            {EXPOSURE_LABELS.revenueAtRiskFormula}
-          </p>
-        </div>
+        <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-[var(--ink-primary)]">
+          {EXPOSURE_LABELS.revenueAtRiskTitle} by contract
+        </h2>
         <EvidenceBadge kind="predicted" />
       </div>
+      <p className="mt-1 text-xs text-[var(--ink-muted)]">
+        {EXPOSURE_LABELS.revenueAtRiskFormula}
+      </p>
 
       <div className="mt-4 h-[210px] w-full min-w-0">
         <ResponsiveContainer width="100%" height={210} minWidth={220}>
@@ -55,36 +53,32 @@ export function ContractExposureChart({
             layout="vertical"
             margin={{ top: 4, right: 18, left: 8, bottom: 4 }}
           >
-            <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" horizontal={false} />
+            <CartesianGrid stroke="var(--border-subtle)" strokeDasharray="3 3" horizontal={false} />
             <XAxis
               type="number"
-              tick={{ fill: "#475569", fontSize: 11 }}
+              tick={{ fill: "var(--ink-muted)", fontSize: 12 }}
               tickFormatter={(value: number) => compactCurrency.format(value)}
-              axisLine={{ stroke: "#cbd5e1" }}
+              axisLine={{ stroke: "var(--border-strong)" }}
               tickLine={false}
             />
             <YAxis
               type="category"
               dataKey="contract"
               width={112}
-              tick={{ fill: "#334155", fontSize: 12 }}
+              tick={{ fill: "var(--ink-secondary)", fontSize: 12 }}
               axisLine={false}
               tickLine={false}
             />
-            <Tooltip
+            <ChartTooltip
+              cursor={barTooltipCursor}
               formatter={(value) => [
                 formatCurrency(Number(value ?? 0)),
                 EXPOSURE_LABELS.revenueAtRiskTitle,
               ]}
-              contentStyle={{
-                borderRadius: "8px",
-                borderColor: "#cbd5e1",
-                fontSize: "12px",
-              }}
             />
             <Bar
               dataKey="revenueAtRisk"
-              fill="#334155"
+              fill="var(--risk-low)"
               radius={[0, 4, 4, 0]}
               barSize={24}
               isAnimationActive={false}

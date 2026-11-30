@@ -32,11 +32,11 @@ export function EvidenceBadge({ kind }: { kind: EvidenceKind }) {
   const label = EVIDENCE_LABELS[kind];
   const tone =
     kind === "predicted"
-      ? "border-[#bfdbfe] bg-[#eff6ff] text-[#1e40af]"
-      : "border-[#cbd5e1] bg-[#f8fafc] text-[#334155]";
+      ? "border-[var(--border-strong)] bg-[var(--accent-soft)] text-[var(--accent-primary)]"
+      : "border-[var(--border-strong)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)]";
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium tracking-tight ${tone}`}
+      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium tracking-tight ${tone}`}
     >
       {label}
     </span>

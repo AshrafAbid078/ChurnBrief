@@ -7,7 +7,6 @@ import {
   Cell,
   ReferenceLine,
   ResponsiveContainer,
-  Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
@@ -15,6 +14,7 @@ import type { ShapFactorItem } from "@/lib/api/types";
 import { formatFeatureName, formatSignedLogOdds } from "@/lib/format";
 import { SHAP_LABELS } from "@/lib/labels";
 import { EvidenceBadge } from "../ui/Badges";
+import { barTooltipCursor, ChartTooltip } from "./ChartTooltip";
 
 export function ShapBarChart({
   title,
@@ -57,11 +57,11 @@ export function ShapBarChart({
 
       <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-[var(--ink-secondary)]">
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-xs bg-[#b91c1c]" aria-hidden="true" />
+          <span className="h-2.5 w-2.5 rounded-xs bg-[var(--risk-high)]" aria-hidden="true" />
           Positive SHAP: {SHAP_LABELS.pushesUp}
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-xs bg-[#0f766e]" aria-hidden="true" />
+          <span className="h-2.5 w-2.5 rounded-xs bg-[var(--risk-low)]" aria-hidden="true" />
           Negative SHAP: {SHAP_LABELS.pushesDown}
         </span>
       </div>
@@ -73,11 +73,11 @@ export function ShapBarChart({
             layout="vertical"
             margin={{ top: 4, right: 20, left: 8, bottom: 8 }}
           >
-            <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" horizontal={false} />
+            <CartesianGrid stroke="var(--border-subtle)" strokeDasharray="3 3" horizontal={false} />
             <XAxis
               type="number"
-              tick={{ fill: "#475569", fontSize: 11 }}
-              axisLine={{ stroke: "#cbd5e1" }}
+              tick={{ fill: "var(--ink-muted)", fontSize: 12 }}
+              axisLine={{ stroke: "var(--border-strong)" }}
               tickLine={false}
               tickFormatter={(v) => Number(v).toFixed(2)}
             />
@@ -85,12 +85,13 @@ export function ShapBarChart({
               type="category"
               dataKey="label"
               width={148}
-              tick={{ fill: "#334155", fontSize: 11 }}
+              tick={{ fill: "var(--ink-secondary)", fontSize: 12 }}
               axisLine={false}
               tickLine={false}
             />
-            <ReferenceLine x={0} stroke="#64748b" strokeWidth={1.5} />
-            <Tooltip
+            <ReferenceLine x={0} stroke="var(--ink-muted)" strokeWidth={1.5} />
+            <ChartTooltip
+              cursor={barTooltipCursor}
               formatter={(value, _name, item) => {
                 const raw = Number(value ?? 0);
                 const payload = item?.payload as
@@ -100,11 +101,6 @@ export function ShapBarChart({
                   `${formatSignedLogOdds(raw)} ${SHAP_LABELS.logOddsUnit} (${payload?.direction ?? ""})`,
                   `Value: ${payload?.value ?? ""}`,
                 ];
-              }}
-              contentStyle={{
-                borderRadius: "8px",
-                borderColor: "#cbd5e1",
-                fontSize: "12px",
               }}
             />
             <Bar
@@ -116,7 +112,7 @@ export function ShapBarChart({
               {data.map((entry) => (
                 <Cell
                   key={entry.featureKey}
-                  fill={entry.shap >= 0 ? "#b91c1c" : "#0f766e"}
+                  fill={entry.shap >= 0 ? "var(--risk-high)" : "var(--risk-low)"}
                 />
               ))}
             </Bar>

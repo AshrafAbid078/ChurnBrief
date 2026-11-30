@@ -103,7 +103,7 @@ function SideSummaryCard({
         {side.preview_issue && (
           <div
             role="status"
-            className="rounded-[6px] border border-[#fcd34d] bg-[#fffbeb] px-3 py-2 text-xs text-[#92400e]"
+            className="rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-chrome)] px-3 py-2 text-xs text-[var(--ink-secondary)]"
           >
             <span className="font-semibold">{side.name}: </span>
             {side.preview_issue}
@@ -116,7 +116,7 @@ function SideSummaryCard({
           href={`/campaigns/${side.id}`}
           className={
             managerCanApprove
-              ? "inline-flex min-h-11 items-center rounded-[6px] bg-[var(--accent-primary)] px-4 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[var(--accent-primary-hover)]"
+              ? "inline-flex min-h-11 items-center rounded-[6px] bg-[var(--accent-primary)] px-4 text-sm font-semibold text-[var(--on-accent)] transition-colors duration-150 hover:bg-[var(--accent-primary-hover)]"
               : "workspace-button inline-flex min-h-11 items-center rounded-[6px] px-3.5 text-sm font-medium"
           }
         >
@@ -128,7 +128,7 @@ function SideSummaryCard({
             type="button"
             onClick={() => onRunPreview(side.id)}
             disabled={isRunningThis}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-[6px] bg-[var(--accent-primary)] px-4 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[var(--accent-primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-[6px] bg-[var(--accent-primary)] px-4 text-sm font-semibold text-[var(--on-accent)] transition-colors duration-150 hover:bg-[var(--accent-primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <RefreshIcon className="h-4 w-4 shrink-0" />
             <span>{isRunningThis ? "Running preview..." : "Run preview"}</span>
@@ -185,7 +185,7 @@ export function CampaignComparisonView({
         <section
           role="alert"
           aria-label="Comparison blocked"
-          className="rounded-[10px] border border-[#fcd34d] bg-[#fffbeb] p-5 text-sm text-[#92400e]"
+          className="rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-chrome)] p-5 text-sm text-[var(--ink-secondary)]"
         >
           <h2 className="text-[17px] font-semibold tracking-[-0.015em]">
             Side-by-side scenario outcomes are unavailable
@@ -207,7 +207,7 @@ export function CampaignComparisonView({
       {comparison.comparable && isManager && (
         <div
           role="status"
-          className="rounded-[8px] border border-[#93c5fd] bg-[#eff6ff] px-4 py-3 text-xs text-[#1e40af]"
+          className="rounded-[8px] border border-[var(--border-strong)] bg-[var(--accent-soft)] px-4 py-3 text-xs text-[var(--accent-primary)]"
         >
           {CAMPAIGN_LABELS.comparisonManagerApproveHint}
         </div>
@@ -529,7 +529,7 @@ export function CampaignComparisonView({
                             {row.action_name}
                           </div>
                           {row.assumptions_differ && (
-                            <span className="mt-1 inline-flex rounded-full border border-[#fcd34d] bg-[#fffbeb] px-2 py-0.5 text-[11px] font-medium text-[#92400e]">
+                            <span className="mt-1 inline-flex rounded-full border border-[var(--border-strong)] bg-[var(--bg-chrome)] px-2 py-0.5 text-xs font-medium text-[var(--ink-secondary)]">
                               Assumptions differ
                             </span>
                           )}
@@ -633,7 +633,7 @@ export function CampaignComparisonView({
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border-subtle)]">
-              <tr className={budgetDiffers ? "bg-[#fffbeb]" : undefined}>
+              <tr className={budgetDiffers ? "bg-[var(--bg-chrome)]" : undefined}>
                 <td className="px-4 py-3 font-medium text-[var(--ink-primary)]">
                   Budget cap
                 </td>
@@ -648,7 +648,7 @@ export function CampaignComparisonView({
                 </td>
               </tr>
 
-              <tr className={marginDiffers ? "bg-[#fffbeb]" : undefined}>
+              <tr className={marginDiffers ? "bg-[var(--bg-chrome)]" : undefined}>
                 <td className="px-4 py-3 font-medium text-[var(--ink-primary)]">
                   Gross margin
                 </td>
@@ -663,7 +663,7 @@ export function CampaignComparisonView({
                 </td>
               </tr>
 
-              <tr className={horizonDiffers ? "bg-[#fffbeb]" : undefined}>
+              <tr className={horizonDiffers ? "bg-[var(--bg-chrome)]" : undefined}>
                 <td className="px-4 py-3 font-medium text-[var(--ink-primary)]">
                   Planning horizon
                 </td>
@@ -678,7 +678,7 @@ export function CampaignComparisonView({
                 </td>
               </tr>
 
-              <tr className={minProbDiffers ? "bg-[#fffbeb]" : undefined}>
+              <tr className={minProbDiffers ? "bg-[var(--bg-chrome)]" : undefined}>
                 <td className="px-4 py-3 font-medium text-[var(--ink-primary)]">
                   Min churn probability
                 </td>
@@ -693,7 +693,7 @@ export function CampaignComparisonView({
                 </td>
               </tr>
 
-              <tr className={noteDiffers ? "bg-[#fffbeb]" : undefined}>
+              <tr className={noteDiffers ? "bg-[var(--bg-chrome)]" : undefined}>
                 <td className="px-4 py-3 font-medium text-[var(--ink-primary)]">
                   Analyst note
                 </td>

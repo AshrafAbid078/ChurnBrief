@@ -79,7 +79,7 @@ function CampaignCompareContent() {
   return (
     <AppShell
       title="Compare Campaigns"
-      subtitle="Compare two retention plans side by side on the same scored customer batch and pinned model version."
+      subtitle="See what each plan would spend, who it could reach, and the estimated gain."
       actions={
         <div className="flex flex-wrap items-center gap-2">
           {leftId && rightId && !sameSelection && (
@@ -186,7 +186,7 @@ function CampaignCompareContent() {
         {previewError !== null && (
           <div
             role="alert"
-            className="rounded-[8px] border border-[#fca5a5] bg-[#fef2f2] px-4 py-3 text-sm text-[#991b1b]"
+            className="rounded-[8px] border border-[var(--control-border)] bg-[var(--bg-chrome)] px-4 py-3 text-sm text-[var(--ink-primary)]"
           >
             <p className="font-semibold">
               {formatApiErrorMessage(previewError).title}
@@ -226,7 +226,7 @@ function CampaignCompareContent() {
               campaigns.length < 2 && userQuery.data?.role === "analyst" ? (
                 <Link
                   href="/campaigns/new"
-                  className="inline-flex min-h-11 items-center rounded-[6px] bg-[var(--accent-primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
+                  className="inline-flex min-h-11 items-center rounded-[6px] bg-[var(--accent-primary)] px-4 text-sm font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-primary-hover)]"
                 >
                   New campaign
                 </Link>

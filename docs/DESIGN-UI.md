@@ -1,89 +1,53 @@
-# ChurnBrief UI Design System (`DESIGN-UI.md`)
+# ChurnBrief UI design
 
-ChurnBrief uses an analytical **Operate** interface built for clarity, fast numerical scanning, accessible contrast, and strict statistical honesty. Every design choice serves retention analysts and managers reviewing model outputs without visual noise.
+The public pages explain how ChurnBrief turns a customer CSV into a prioritized retention list. The signed-in workspace puts the current batch, its predicted risk, and the next available actions in view first.
 
-## 1. Visual Direction & Color Tokens
+## Appearance
 
-ChurnBrief uses a crisp light-first daylight palette suited to sustained financial and analytical table reading. Contrast meets WCAG AA (4.5:1 body text, 3:1 large text and interactive borders).
+| Surface | Light | Dark |
+| --- | --- | --- |
+| Workspace canvas | #f6f7f9 | #0e141e |
+| Workspace cards and tables | #ffffff | #171f2b |
+| Workspace secondary surfaces | #eef1f4 | #222c39 |
+| Sidebar | #1e2b3b | #1e2b3b |
+| Primary text | #19263a | #eff4ff |
+| Secondary text | #354861 | #d2dff2 |
+| Muted text | #50627a | #aabedc |
+| Action blue | #2856c0 | #a8c2ff |
+| Interactive borders | #7b879e | #8194b1 |
 
-| Token | Value | Role |
-|---|---|---|
-| `--bg-canvas` | `#f8fafc` | Page ground behind cards and tables |
-| `--bg-surface` | `#ffffff` | Primary card, table, and chart surface |
-| `--bg-chrome` | `#f1f5f9` | Sidebar, table headers, muted summary panels |
-| `--bg-hover` | `#eef2f7` | Interactive row and nav hover fill |
-| `--border-subtle` | `#e2e8f0` | Hairline dividers and table gridlines |
-| `--border-strong` | `#cbd5e1` | Card borders, inputs, and secondary buttons |
-| `--ink-primary` | `#0f172a` | Headings, primary metrics, customer IDs |
-| `--ink-secondary` | `#334155` | Table body text, chart axis labels |
-| `--ink-muted` | `#475569` | Secondary labels, disclaimers, footnotes (high contrast >= 7:1 on white) |
-| `--accent-primary` | `#1e40af` | Primary buttons, active navigation state, focus rings, calibration curve |
-| `--accent-primary-hover` | `#1e3a8a` | Primary button hover state |
-| `--accent-soft` | `#eff6ff` | Active nav background and selected filter fill |
+Use the tokens in `apps/web/src/app/globals.css` for page surfaces, text, focus outlines, controls, and charts. The home preview uses a navy gradient. Dashboard cards use a shared surface, with coral reserved for the high-risk number and warning icon. Risk pills pair **High** with coral, **Medium** with amber, and **Low** with teal. Status badges carry full text labels.
 
-**Explicit non-goals:** No gradient text, no glassmorphism, no purple-to-blue decorative gradients, no nested cards, and no decorative glow shadows. Elevation is declared once via `1px solid var(--border-strong)` (`--border-subtle` for internal dividers).
+The homepage, documentation, sign-in, and workspace use the blue and teal interlocking CB mark beside the ChurnBrief wordmark. The collapsed and narrow workspace header can show the mark on its own. The browser favicon uses the blue app tile with the white and teal version of the monogram.
 
-## 2. Fixed Risk Tier Semantic System
+The sun and moon control is present on the homepage, sign-in screen, and signed-in utility bar. The first visit follows the device appearance. An explicit choice is saved in the browser under `churnbrief-theme` and applied before paint. The control has a visible keyboard focus ring and exposes the dark-mode state through `aria-pressed`.
 
-Risk tier is **always computed on read by the API** and rendered with both its fixed semantic color token and explicit visible text (`High`, `Medium`, `Low`). Color is never the sole indicator.
+## Public homepage and sign-in
 
-| Tier | Text | Fill | Border | Visible Label |
-|---|---|---|---|---|
-| `high` | `#991b1b` | `#fef2f2` | `#fca5a5` | `High` |
-| `medium` | `#92400e` | `#fffbeb` | `#fcd34d` | `Medium` |
-| `low` | `#166534` | `#f0fdf4` | `#86efac` | `Low` |
+- Introduce the retention workflow with an example benchmark snapshot, followed by analyst and manager capabilities and expandable answers about the demo, CSV imports, and pilot outcomes.
+- Put the public navigation links and sign-in action inside the header menu on small screens. Keep the theme control in the header. Link to the public Documentation page from the homepage and the workspace help link. The guide has a sticky desktop table of contents and a compact **On this page** menu on narrow screens.
+- Link to the feedback form from the homepage navigation. Accept a short message, confirm receipt after the API saves it, and keep the draft on submission errors. Managers access the inbox through **Feedback** in workspace navigation.
+- Mask passwords by default. The sign-in form has a keyboard-accessible eye button that shows or hides the current value, then masks the field again when credentials are submitted.
 
-## 3. Typography & Tabular Numerals
+## Typography and copy
 
-- **Font families (offline-safe, zero external network font requests):**
-  - UI Sans: `system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`
-  - Monospace (customer IDs, model SHA-256 prefixes, log-odds): `ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace`
-- **Scale (fixed `rem` steps, no fluid clamp headings):**
-  - Page title (`h1`): `1.5rem` (`24px`), weight `600`, tracking `-0.02em`, line-height `1.25`
-  - Section title (`h2`): `1.0625rem` (`17px`), weight `600`, tracking `-0.015em`
-  - KPI figure: `1.625rem` (`26px`), weight `600`, `tabular-nums`, tracking `-0.02em`
-  - Card/Table body: `0.875rem` (`14px`), line-height `1.5`
-  - Helper/Meta caption: `0.75rem` (`12px`), line-height `1.45`
-- **Numeric alignment:** All probabilities, percentages, currency values (`Annualized revenue exposure`), customer counts, and SHAP log-odds contributions use `font-variant-numeric: tabular-nums` and right-alignment inside data table columns.
-- **Line length:** Prose blocks (limitations, model notes, empty states) are capped at `65ch–75ch`.
+- Use locally hosted Instrument Serif for the home and sign-in headlines. Use system sans-serif for workspace headings, controls, table labels, and descriptions. Use monospace for technical identifiers.
+- Workspace page titles use 28-34 px bold text. Descriptions use 16 px, control and body copy normally uses 15 px, and secondary labels use 13 px. Dashboard numbers use 24-36 px with tabular numerals.
+- On the dashboard, the page title remains available to assistive technology and the batch picker leads visually. Other workspace pages retain visible titles and short descriptions. Use verbs for actions and describe what each chart answers.
+- Use the evidence constants in `apps/web/src/lib/labels.ts`. **Predicted** identifies model output. **Assumed, not measured** identifies scenario inputs. **Calculated scenario** identifies campaign estimates. **Synthetic / simulated** identifies simulated evidence.
+- Display **Annualized revenue exposure** for churn probability multiplied by monthly charges and 12. Describe SHAP contributions in raw model-score log-odds and label cross-batch customer records **Appearances across uploaded batches**.
 
-## 4. Spacing, Radii, Focus & Motion
+## Dashboard and responsive layout
 
-- **Layout geometry:** `8px` spacing rhythm (`16px` compact card padding, `24px` section gap). Cards use `10px` radius; form controls and buttons use `6px` radius; tier and evidence pills use `9999px` (`px-2 py-0.5`).
-- **Focus rings & browser chrome:** All interactive controls render a crisp `:focus-visible` outline (`2px solid #1e40af`, `outline-offset: 2px`). Selection highlights use `#dbeafe` with `#0f172a` ink.
-- **Motion:** Functional `150ms` transitions for hover, drawer, and focus states only. `@media (prefers-reduced-motion: reduce)` zeroes all transitions and animations. No page-load staggered reveal animations.
-- **Icons:** Inline uniform `1.5px`-stroke vector SVGs (`aria-hidden="true"` when paired with visible labels). No emoji or inconsistent unicode glyphs in navigation or status controls.
+- Use a dark slate sidebar in both themes with a shaded active link, help link, and signed-in account. Desktop users can collapse it to icons while retaining accessible navigation labels. The mobile menu exposes the same destinations.
+- Put the selected batch and **Explore customers** action above the four KPI cards. Use two columns from 360 px and one below that. Use the **Active batch** badge on the scored-customer card. The shared utility header and dashboard KPIs omit the model version label.
+- Put the full-width blue risk histogram below the metrics. Draw the configured medium and high thresholds as dashed and dotted lines with labeled legend entries. Put contract exposure, the risk tiers, and the high-risk customer table below. The exposure card shows the selected batch value. Calibration uses a solid observed line and a dashed ideal line. SHAP bars show direction through their position relative to zero and explicit text in the detail view.
+- Use the shared `ChartTooltip` for value text, tooltip surfaces, and wrapping on narrow charts. Match hover highlights to the active theme. Tables scroll inside their own region when they are wider than the viewport. Use labeled controls, visible focus outlines, keyboard-accessible navigation, and reduced-motion styles.
 
-## 5. Chart Palette & Honest Explanations
+## Data states
 
-- **Histogram & contract exposure:** `#1e40af` (primary cobalt) and `#334155` (slate), with threshold reference lines (`0.25` Medium, `0.50` High) labeled cleanly.
-- **Calibration curve:** Solid `#1e40af` line for observed bin churn rate vs. predicted probability, plotted against a dashed `#64748b` `y = x` ideal calibration diagonal, plus bin counts in tooltips.
-- **SHAP horizontal bars (`Customer` & `Model`):**
-  - Positive SHAP (raw log-odds contribution pushing predicted churn risk **up**): `#b91c1c`
-  - Negative SHAP (raw log-odds contribution pushing predicted churn risk **down**): `#0f766e`
-  - Global importance (`mean(|SHAP|)`): `#1e40af`
-  - Labels read `"Pushes risk up"` / `"Pushes risk down"` alongside `"log-odds contribution"`, **never** `"percentage points"`.
+- Keep loading, empty, and error states visible where the data would appear. Give the next available action when a user can resolve the issue.
+- Preserve the destination through sign-in and use role-aware controls. Show a readiness warning when the service is degraded. A model version mismatch shows the expected and loaded versions when the API supplies them.
+- Unfinished batches continue to show scoring status. Campaign approval, revision conflicts, and frozen results remain distinguished in the workflow.
 
-## 6. Evidence Labels & Disclaimers (`apps/web/src/lib/labels.ts`)
-
-Every evidence tag, exposure footnote, and limitation comes from `apps/web/src/lib/labels.ts`:
-
-- Model outputs, probabilities, risk counts, and SHAP: **Predicted**
-- Revenue exposure card & chart: **Annualized revenue exposure** (`P(churn) * MonthlyCharges * 12`) — explicitly distinguished from profit or causal loss
-- Assumed scenario parameters (M2/M3 controls): **Assumed, not measured** and **Calculated scenario**
-- Multi-batch lookup on customer profile: **Appearances across uploaded batches** (never "timeline" or "behavior history")
-- Model page limitations: static 7,043-customer snapshot, no timestamps/temporal split, calibrated probability disclaimer, and non-causal SHAP explanation note.
-
-## 7. Responsive Desktop & Mobile Rules
-
-- **Desktop (`>= 1024px`):** Fixed `240px` left navigation rail (`Dashboard`, `Customers`, `Batches`, `Campaigns`, `Model Info`) paired with a sticky `56px` utility bar showing active role badge (`analyst` / `manager`), user email, API readiness pill, and `Sign out` action. KPIs sit in a `4`-column grid; primary charts sit in `12`-column asymmetric splits (`7 + 5` or `6 + 6`).
-- **Tablet & Mobile (`< 1024px`, tested at `390x844`):** Sidebar collapses behind an explicit `Menu` button in the top bar (no clipped sidebar), KPI grids stack cleanly to `1` or `2` columns, filter controls wrap cleanly with `44px`-tall touch targets, and data tables sit inside `overflow-x-auto` containers so the document never suffers horizontal page overflow.
-
-## 8. Required Component States
-
-Every data-driven panel handles four distinct states without raw JSON stack traces:
-
-1. **Loading:** Structural neutral skeleton blocks preserving panel height.
-2. **Empty:** Explanatory message and concrete next action (e.g., running `load-demo` or clearing active search filters).
-3. **API Error / Unauthenticated:** `401` redirects immediately to `/login` preserving intent; `4xx/5xx` renders the sanitized `error.message` from the API envelope with a retry trigger.
-4. **Unavailable / Model Mismatch:** `503` readiness or `MODEL_VERSION_MISMATCH` shows an inline operational warning banner identifying the required vs. loaded model version.
+The user's light and dark mockup defines the sidebar, batch toolbar, KPI cards, and histogram layout. Theme and control behavior draws on Vercel's interface guidelines. [Vercel Web Interface Guidelines](https://github.com/vercel-labs/web-interface-guidelines)

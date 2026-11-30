@@ -268,7 +268,7 @@ function CustomersExplorerContent() {
                     value={searchDraft}
                     onChange={(e) => setSearchDraft(e.target.value)}
                     placeholder="e.g. 7590-VHVEG…"
-                    className="h-11 min-w-0 flex-1 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-sm text-[var(--ink-primary)] placeholder:text-[#64748b]"
+                    className="h-11 min-w-0 flex-1 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
                   />
                   <button
                     type="submit"
@@ -323,7 +323,7 @@ function CustomersExplorerContent() {
                 <button
                   type="button"
                   onClick={handleResetFilters}
-                  className="inline-flex h-9 items-center rounded-[6px] bg-[var(--accent-primary)] px-3.5 text-sm font-medium text-white hover:bg-[var(--accent-primary-hover)]"
+                  className="inline-flex h-9 items-center rounded-[6px] bg-[var(--accent-primary)] px-3.5 text-sm font-medium text-[var(--on-accent)] hover:bg-[var(--accent-primary-hover)]"
                 >
                   Reset all filters
                 </button>
@@ -401,8 +401,8 @@ function CustomersExplorerContent() {
                                 <span
                                   className={
                                     topFactor.shap >= 0
-                                      ? "text-[#991b1b]"
-                                      : "text-[#0f766e]"
+                                      ? "text-[var(--ink-primary)]"
+                                      : "text-[var(--ink-muted)]"
                                   }
                                 >
                                   (

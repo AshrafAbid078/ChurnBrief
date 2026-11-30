@@ -1,7 +1,9 @@
 import Link from "next/link";
-import { CustomersIcon, DashboardIcon, ModelIcon } from "@/components/ui/Icons";
+import { PublicHeader } from "@/components/PublicHeader";
+import { HomeFeedbackForm } from "@/components/forms/HomeFeedbackForm";
+import { BatchesIcon, CampaignsIcon, CustomersIcon } from "@/components/ui/Icons";
 import { formatInteger, formatProbability } from "@/lib/format";
-import { EVIDENCE_LABELS, EXPOSURE_LABELS, RISK_TIER_LABELS } from "@/lib/labels";
+import { EVIDENCE_LABELS, RISK_TIER_LABELS } from "@/lib/labels";
 import "./home.css";
 
 const demoTiers = [
@@ -14,19 +16,34 @@ const demoTotal = demoTiers.reduce((total, entry) => total + entry.count, 0);
 
 const features = [
   {
-    title: "Spot churn risk",
-    description: `See how risk is distributed across a customer batch and compare ${EXPOSURE_LABELS.revenueAtRiskTitle.toLowerCase()} by contract.`,
-    icon: DashboardIcon,
+    title: "Upload a customer file",
+    description: "Check column mappings before scoring. ChurnBrief flags invalid rows so you can fix them first.",
+    icon: BatchesIcon,
   },
   {
-    title: "Understand each score",
-    description: "Filter customers by risk or contract and see which factors push a customer’s score up or down.",
+    title: "See who’s at risk and why",
+    description: "Start with high-risk customers. Open a profile to see which factors raise or lower their score.",
     icon: CustomersIcon,
   },
   {
-    title: "Review the model",
-    description: "Check how the model performed on held-out data, how well its probabilities are calibrated, and where the results have limits.",
-    icon: ModelIcon,
+    title: "Compare retention plans",
+    description: "Compare reach and cost side by side, then send a plan for manager approval.",
+    icon: CampaignsIcon,
+  },
+];
+
+const questions = [
+  {
+    question: "What does the demo show?",
+    answer: "The IBM Telco benchmark contains 7,043 customers in one snapshot. The risk tiers illustrate model predictions. Campaign previews use assumed save rates, costs, and margins to estimate what a plan could achieve.",
+  },
+  {
+    question: "Which files can I upload?",
+    answer: "Download the template from Batches and upload a CSV with up to 50,000 rows and a file size of 20 MB. The import preview helps match renamed columns and shows rows that need fixing before scoring.",
+  },
+  {
+    question: "How can I measure campaign outcomes?",
+    answer: "After approval, run a pilot with a holdout group. Track outreach, offers accepted, and follow-up churn to compare outcomes across the groups.",
   },
 ];
 
@@ -34,40 +51,35 @@ export default function HomePage() {
   return (
     <div className="home-page">
       <a href="#home-content" className="skip-link">Skip to content</a>
-      <header className="home-header">
-        <div className="home-container">
-          <Link href="/" className="home-brand">
-            <span className="brand-mark" aria-hidden="true">CB</span>
-            <span translate="no">ChurnBrief</span>
-          </Link>
-          <nav aria-label="Main navigation" className="home-nav">
-            <a href="#how-it-works" className="home-nav-link">How it works</a>
-            <Link href="/login" className="workspace-button">Sign in</Link>
-          </nav>
-        </div>
-      </header>
+      <PublicHeader>
+        <a href="#how-it-works" className="home-nav-link">How it works</a>
+        <Link href="/documentation" className="home-nav-link">Documentation</Link>
+        <a href="#feedback" className="home-nav-link">Feedback</a>
+      </PublicHeader>
 
       <main id="home-content" tabIndex={-1}>
         <section aria-labelledby="home-heading" className="home-hero">
           <div className="home-container home-hero-layout">
             <div>
               <h1 id="home-heading" className="home-headline">
-                See which customers <span>might leave.</span>
+                See which customers <em>might leave.</em>
               </h1>
               <p className="home-intro">
-                ChurnBrief helps retention teams find customers at risk, see what drives their
-                scores, and estimate the subscription revenue exposed to churn.
+                Upload your customer data, see what’s driving churn risk, and compare
+                retention plans before deciding who to contact.
               </p>
-              <Link href="/dashboard" className="home-primary">
-                Open demo dashboard <span aria-hidden="true">→</span>
-              </Link>
+              <div className="home-actions">
+                <Link href="/dashboard" className="home-primary">
+                  Open demo dashboard <span aria-hidden="true">→</span>
+                </Link>
+              </div>
             </div>
 
             <figure className="home-preview" aria-labelledby="preview-heading">
               <figcaption className="home-preview-header">
                 <div>
                   <h2 id="preview-heading">Churn risk by tier</h2>
-                  <p>IBM Telco benchmark · Model v1 demo</p>
+                  <p>IBM Telco benchmark · Example snapshot</p>
                 </div>
                 <span className="home-evidence">{EVIDENCE_LABELS.predicted}</span>
               </figcaption>
@@ -109,6 +121,45 @@ export default function HomePage() {
                 </li>
               ))}
             </ul>
+          </div>
+        </section>
+
+        <section aria-labelledby="workspace-details-heading" className="home-details">
+          <div className="home-container home-details-layout">
+            <div>
+              <h2 id="workspace-details-heading">What your team can do</h2>
+              <dl className="home-roles">
+                <div>
+                  <dt>Analysts</dt>
+                  <dd>Score customer batches, explore risk by segment, and compare campaign previews before requesting approval.</dd>
+                </div>
+                <div>
+                  <dt>Managers</dt>
+                  <dd>Review campaign assumptions, request revisions, approve a plan, and export the approved assignments or a PDF summary.</dd>
+                </div>
+              </dl>
+            </div>
+            <div className="home-questions">
+              <h3>Common questions</h3>
+              {questions.map(({ question, answer }) => (
+                <details key={question}>
+                  <summary>{question}</summary>
+                  <p>{answer}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section id="feedback" aria-labelledby="feedback-heading" className="home-feedback">
+          <div className="home-container">
+            <div className="home-feedback-panel">
+              <div>
+                <h2 id="feedback-heading">Send us feedback</h2>
+                <p>Tell us what was hard to use, report an issue, or suggest a feature. Your message goes to the ChurnBrief team’s inbox.</p>
+              </div>
+              <HomeFeedbackForm />
+            </div>
           </div>
         </section>
       </main>

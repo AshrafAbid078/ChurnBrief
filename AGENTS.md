@@ -4,7 +4,7 @@ This file documents how ChurnBrief is implemented and how its features work in c
 
 **Update this file at the end of every build prompt** (Implementation status, Feature map, Agent handoff). If code and this file disagree, fix whichever is wrong and say so in the handoff.
 
-> **Current status:** P0–P13 are complete. The 12 v1 acceptance checks passed in an isolated Windows clone. The `v1.0.0` tag is on the Git remote. Post-v1 maintenance and all five first-version roadmap items are implemented at migration `0003_roadmap_review_outcomes`. See the [CI workflow runs](https://github.com/AshrafAbid078/ChurnBrief/actions/workflows/ci.yml) for hosted results by commit. Last updated 2026-11-30.
+> **Current status:** P0–P13 are complete. The 12 v1 acceptance checks passed in an isolated Windows clone. The `v1.0.0` tag is on the Git remote. Post-v1 maintenance and all five first-version roadmap items are implemented. The local workspace includes the dashboard mockup, public documentation, public feedback with a manager inbox, and password visibility. The latest migration is `0004_homepage_feedback`. See the [CI workflow runs](https://github.com/AshrafAbid078/ChurnBrief/actions/workflows/ci.yml) for hosted results by commit. Last updated 2026-12-01.
 
 ## Read order and source of truth
 
@@ -38,6 +38,8 @@ Mark a row `Done` only when its "Done when" commands in `build-prompt.md` pass.
 | P11 | M3 | Campaign backend | Done |
 | P12 | M3 | Campaign frontend | Done |
 | P13 | M3 | Hardening, benchmark, v1.0.0 | Done |
+
+The P15 workspace and public site release has verification results in the [agent handoff](#2026-12-01-p15-release-checks).
 
 ## Project layout
 
@@ -115,21 +117,40 @@ churnbrief/
 - `predictions(customer_id, model_version_id, churn_probability, raw_score, top_factors)`: unique per `(customer_id, model_version_id)`, written with upserts.
 - `action_catalog`, `campaigns`, `campaign_actions` (snapshot of cost and save rate), `campaign_assignments` (frozen preview rows), `campaign_outcomes` (pilot tracking + seeded treatment/holdout cohort split preserving campaign and model attribution), `audit_log` (append-only).
 - Campaign preview jobs persist the request ID, requester, lease, attempt and latest error on `campaigns`. Manager return feedback (`returned_by`, `returned_at`, `return_comment`, `return_revision`) and pilot holdout metadata (`holdout_rate`, `holdout_seed`, `followup_window_days`) are also stored on `campaigns` via migration `0003_roadmap_review_outcomes`. The assignment index orders a single frozen selection run by rank.
+- `feedback_messages(id, message, created_at)` stores homepage feedback from migration `0004_homepage_feedback`. The submission audit entry records the generated ID. The timestamp and ID index supports newest-first pagination.
 - Risk tier is **never stored**. It is computed on read from probability and `RISK_HIGH_THRESHOLD` / `RISK_MEDIUM_THRESHOLD`.
 
 ## Authentication and authorization pattern
 
 - `get_current_user` resolves the session cookie to a `User` (rejects expired or revoked sessions).
 - `require_role("analyst")` and `require_role("manager")` are FastAPI dependencies. Permissions are in the role matrix in `APPLICATION_FLOW.md` section 1. Hiding a button in the UI is never authorization.
-- CSRF is checked on every state-changing request except `/auth/login`: header equals cookie, hash matches the session, and `Origin` equals `WEB_ORIGIN`.
+- Authenticated state-changing endpoints enforce CSRF by matching the header, cookie, session hash, and `WEB_ORIGIN`. The public `/feedback` submission checks `Origin` or `Referer` against `WEB_ORIGIN` and applies a per-IP Redis limit.
 - Data scoping: every customer, prediction and campaign query is filtered by an explicit `batch_id` (or the campaign's batch). Never return rows across batches unless the endpoint is the "appearances across uploaded batches" lookup.
 
 ## Feature map
 
+### Public documentation
+
+- `app/documentation/page.tsx` is a public guide to the workspace. It explains the analyst and manager roles, scoring and upload status, dashboard metrics, customer explanations, segments, campaign comparison and approval, pilot follow-up, model evaluation, and feedback. Homepage navigation and desktop and mobile workspace help link to `/documentation`. `PublicHeader` supplies the shared mobile menu and theme toggle. `DocumentationContents` shows the same topic links in a desktop sidebar and narrow-screen dropdown.
+
+### Homepage feedback and password visibility
+
+- `app/page.tsx` introduces analyst and manager workflows and answers common demo, upload, and pilot questions. `HomeFeedbackForm` submits short public messages to `POST /api/v1/feedback`. `modules/feedback` validates and saves a message with its audit entry in one transaction. The shared `core/body_limit.py` bounds the feedback request at 32 KiB and retains the existing CSV upload bounds. The public endpoint accepts up to five submissions per IP in ten minutes.
+- Managers use the role-gated `/feedback` inbox and paginated `GET /api/v1/feedback`. The inbox uses the existing server-side session and stores feedback locally in PostgreSQL.
+- `app/login/page.tsx` uses a keyboard-accessible eye button to toggle password visibility and masks the input on submit.
+
+### Frontend UI refresh
+
+- `components/ui/BrandIdentity.tsx` renders the blue and teal interlocking mark from `apps/web/public/brand/churnbrief-mark.png` with the product wordmark. The app serves the matching blue tile from `app/favicon.ico` for browser tabs.
+- `app/globals.css` defines theme-aware color tokens for the shell, charts, forms, and status treatments. `lib/theme.ts`, `app/layout.tsx`, and `components/ui/ThemeToggle.tsx` apply the device preference or a saved light/dark choice before paint and expose a keyboard-accessible toggle on the home, sign-in, and workspace screens.
+- `components/charts/ChartTooltip.tsx` applies theme tokens to Recharts tooltip values and hover highlights, wraps long values, and aligns the tooltip with the chart's left edge when the plot is too narrow to contain it beside the active point.
+- The home and sign-in pages use locally hosted Instrument Serif for display headings. `components/AppShell.tsx` supplies the slate desktop sidebar, live signed-in account, help link, and session-persisted collapse control. The mobile menu retains the same navigation. Readiness errors still appear in the workspace.
+- The dashboard leads with the selected batch and Explore customers action, followed by four KPIs in two columns and a full-width blue histogram with threshold labels. The header omits the routine model-version status, and the scored-customer card identifies the active batch. The cards, charts, and lower risk details use the selected batch summary. Read the current guidance in [DESIGN-UI.md](docs/DESIGN-UI.md).
+
 ### Roadmap 2–5: Manager review & PDF reports, CSV import preview, Customer segments, Campaign outcome tracking
 
 - **Roadmap 2 — Manager review & one-page PDF report (`apps/api/app/modules/campaigns/{service,pdf_report,router}.py`, `apps/web/src/app/campaigns/[id]/page.tsx`):** Managers can return a `previewed` campaign with a required comment via `POST /api/v1/campaigns/{id}/return` (`require_role(UserRole.MANAGER)` + CSRF + `SELECT ... FOR UPDATE`), which clears the preview snapshot & assignments back to `draft`, persists return feedback on `campaigns`, writes `campaign.return` to `audit_log`, and requires a fresh preview before approval. Approved campaigns expose `GET /api/v1/campaigns/{id}/report.pdf` (pure-Python PDF 1.4 generator, zero new dependencies) summarizing budget, action totals, assumptions (`Assumed, not measured`), net gain (`Calculated scenario`), pinned model version, and approval metadata, logged as `campaign.report_export`.
-- **Roadmap 3 — CSV import preview (`apps/api/app/modules/batches/{ingest,router,upload_limit}.py`, `apps/web/src/components/forms/BatchUploadPanel.tsx`):** Analyst-only `POST /api/v1/batches/preview` streams bounded CSV uploads, checks `file_sha256` against `upload_batches` to flag exact repeat uploads, auto-suggests and applies column mappings to the strict Telco schema, runs `churnbrief_ml.validation.validate_dataframe`, and returns errors and sample rows with **zero DB writes**. Final submission (`POST /api/v1/batches` with optional `column_mapping`) still runs the existing strict validator before persisting or rejecting.
+- **Roadmap 3 — CSV import preview (`apps/api/app/modules/batches/{ingest,router}.py`, `apps/api/app/core/body_limit.py`, `apps/web/src/components/forms/BatchUploadPanel.tsx`):** Analyst-only `POST /api/v1/batches/preview` streams bounded CSV uploads, checks `file_sha256` against `upload_batches` to flag exact repeat uploads, auto-suggests and applies column mappings to the strict Telco schema, runs `churnbrief_ml.validation.validate_dataframe`, and returns errors and sample rows with **zero DB writes**. Final submission (`POST /api/v1/batches` with optional `column_mapping`) still runs the existing strict validator before persisting or rejecting.
 - **Roadmap 4 — Customer segments (`apps/api/app/modules/batches/service.py`, `apps/api/app/modules/customers/{service,router}.py`, `apps/web/src/app/segments/page.tsx`, updated `/customers` and `/campaigns/new`):** `GET /api/v1/batches/{id}/segments` partitions completed batches into 6 named descriptive groups by contract type, tenure, and predicted risk tier, reporting group size, share, avg risk, and **Annualized revenue exposure**. Users can open exact matching customers in Customer Explorer (`min_tenure`, `max_tenure`, multi-contract filter) and analysts can click `Draft campaign` to carry batch, `min_probability`, and whitelisted eligibility rules into `/campaigns/new`.
 - **Roadmap 5 — Campaign outcome tracking (`apps/api/app/modules/campaigns/{models,outcomes,router}.py`, `apps/web/src/components/campaigns/CampaignOutcomesPanel.tsx`):** Approved campaigns support pilot outcome tracking (`POST /campaigns/{id}/outcomes/initialize`, `GET /campaigns/{id}/outcomes`, `PATCH /campaigns/{id}/outcomes/{outcome_id}`, `GET /campaigns/{id}/outcomes/export`). Initialization deterministically splits frozen assignments into `treatment` and `holdout` cohorts using a seeded RNG while preserving `campaign_id`, `model_version_id`, and `selection_run_id`. Holdout rows block outreach/acceptance edits (`422`) while recording follow-up churn so treatment vs. holdout churn rates and observed retention lift are calculated cleanly alongside static-benchmark disclaimers.
 
@@ -209,6 +230,7 @@ churnbrief/
 
 ### v1 API surface
 - **Auth:** `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`.
+- **Feedback:** `POST /feedback` accepts visitor messages. Manager-only `GET /feedback` lists messages.
 - **Batches:** `GET /batches/template`, `POST /batches` (strict CSV), `GET /batches`, `GET /batches/{id}`, `/errors`, `/summary`, `POST /batches/{id}/retry`.
 - **Customers and explanation:** `GET /customers`, `/customers/{id}`, `/customers/{id}/explanation`.
 - **Model info:** `GET /models/current`.
@@ -335,6 +357,116 @@ Skipped or deferred: ...
 Latest migration: <revision or none>
 Open questions or spec conflicts: ...
 ```
+
+### 2026-12-01, P15 release checks
+
+Built: Collected the workspace redesign, public Documentation, mobile menus, branding, visitor feedback and manager inbox, password visibility, and chart tooltips in the P15 release. The hosted browser smoke now includes the homepage, public guide, feedback, theme, and favicon checks alongside the upload and campaign tests. The full local run also exercises the Telco benchmark metrics.
+
+Commands run and results: `python scripts/run.py gen-client`, `python scripts/run.py lint`, the Next.js production build, all six scaffold checks, and all 12 Chromium Playwright tests passed locally. The browser suite used an isolated PostgreSQL schema and Redis instance, and the local stack was restarted afterward. Hosted runs are linked in the current status.
+
+Skills and tools used: PowerShell, Git, PostgreSQL, Redis, Celery, and Chromium Playwright.
+
+Latest migration: `0004_homepage_feedback`.
+
+Open questions or spec conflicts: None.
+
+### 2026-12-01, Public mobile menus
+
+Built: Moved public mobile navigation and sign-in into the header menu on the homepage and Documentation. Converted the documentation topic list into a narrow-screen **On this page** dropdown. Both menus close on selection, support keyboard navigation and Escape, and render from the same links shown on desktop.
+
+Commands run and results: Web lint, all six scaffold checks, the production build, and three targeted Chromium Playwright tests passed. The public guide test checks menu focus, link navigation, Escape, mobile heading visibility after a jump, and desktop topic links. Reviewed the homepage and guide at 320, 390, and 1440 px in both themes. The local stack serves the new build.
+
+Skills and tools used: PowerShell and Chromium Playwright.
+
+Skipped or deferred: Hosted CI verification for this local revision.
+
+Latest migration: `0004_homepage_feedback`.
+
+Open questions or spec conflicts: None.
+
+### 2026-12-01, Brand mark and favicon
+
+Built: Traced the user's brand reference for the blue and teal CB mark and its blue app tile. Applied the shared brand mark and wordmark across public pages, sign-in, and workspace navigation. Replaced the favicon with 16, 24, 32, and 48 px frames.
+
+Commands run and results: Web lint, all six scaffold checks, and the production build passed. The three public Playwright checks passed, including a browser fetch that verifies the page links to the new favicon bytes. The local stack serves the updated build. Visual review covered desktop and mobile headers in both themes.
+
+Skills and tools used: PowerShell, Chromium, and Pillow for packaging the icon sizes.
+
+Skipped or deferred: Hosted CI verification for this local revision.
+
+Latest migration: `0004_homepage_feedback`.
+
+Open questions or spec conflicts: None.
+
+### 2026-12-01, Public documentation
+
+Built: A public `/documentation` guide with a section index, a batch-to-campaign workflow, role descriptions, dashboard metric definitions, and explanations of customer risk, segments, approval, pilot outcomes, model evaluation, and feedback. The homepage and workspace help link to the guide. The public header and theme toggle are shared with the homepage.
+
+Commands run and results: `python scripts/run.py lint`, the Next.js production build, and all six frontend checks passed. All 12 Chromium Playwright tests passed in the isolated stack. The documentation test opened the guide without signing in, followed a section link, reloaded it, and returned to homepage feedback without an API request. Rebuilt the local stack and checked the public routes again after adjusting the 320 px header spacing. Reviewed the guide on desktop and phone layouts in both themes.
+
+Skills and tools used: PowerShell, the existing product specifications, and Chromium Playwright.
+
+Skipped or deferred: Hosted CI verification for this local revision.
+
+Latest migration: `0004_homepage_feedback`.
+
+Open questions or spec conflicts: None.
+
+### 2026-12-01, Chart tooltip legibility
+
+Built: Shared tooltip styling across the five charts. Tooltip values use the active theme's primary text color, bar highlights use the hover surface, and long values wrap within the chart on narrow screens.
+
+Commands run and results: `python scripts/run.py lint`, the production web build, all six scaffold checks, and all 11 Chromium Playwright tests passed. The customer profile test checks the SHAP tooltip value color and hover highlight in both themes. Reviewed the actual 22-feature SHAP tooltip at 320, 390, and 1440 px in both themes. The local stack was restarted with the verified build.
+
+Skills and tools used: PowerShell, local Recharts source, and Chromium Playwright.
+
+Skipped or deferred: Hosted CI verification for this local revision.
+
+Latest migration: `0004_homepage_feedback`.
+
+Open questions or spec conflicts: None.
+
+### 2026-12-01, Homepage feedback and password visibility
+
+Built: Added homepage role information and expandable questions, a public feedback form, and the private manager inbox. Feedback uses a PostgreSQL transaction with an audit entry and a Redis submission limit. Added the sign-in eye button with keyboard support and remasking on submit. Updated `docs/DESIGN-UI.md`.
+
+Commands run and results: `python scripts/run.py gen-client`, `python scripts/run.py lint`, the Next.js production build, and all six frontend scaffold tests passed. All 11 Playwright tests passed in an isolated PostgreSQL schema with separate Redis. Coverage includes public feedback submission, manager receipt, denial for visitors and analysts, origin validation, invalid and oversized bodies, rate limiting, and eye-button keyboard operation. Applied the migration to the local stack and restarted it. Reviewed homepage feedback and sign-in on desktop and mobile in light and dark themes.
+
+Skills and tools used: PowerShell, the existing FastAPI and TanStack Query patterns, and Chromium Playwright.
+
+Skipped or deferred: Hosted CI verification for this local revision.
+
+Latest migration: `0004_homepage_feedback`.
+
+Open questions or spec conflicts: The user allowed either email or feedback. The implemented delivery path is the in-app manager inbox.
+
+### 2026-12-01, Dashboard mockup
+
+Built: Matched the user's layout with a slate sidebar in both themes, a collapsible icon rail, a help link, and the current account. Moved the batch toolbar above a two-by-two KPI grid and full-width histogram. Removed the ready-model version text from the shared header and the version badge from the scored-customer card. The revenue card shows the selected snapshot's exposure value. Its contract breakdown remains below the histogram.
+
+Commands run and results: `python scripts/run.py lint`, the production Next.js build, and all six `pnpm --dir apps/web test` checks passed. All ten Chromium end-to-end tests passed, including theme persistence, the batch control's accessible name, sidebar collapse across navigation, and removal of the version labels. Visual review used the 16-customer demo and 7,043-customer benchmark with both themes, including 320 and 390 px mobile widths. `python scripts/run.py up` serves the current build on localhost.
+
+Skills and tools used: User-supplied light and dark mockup, PowerShell, Playwright, and the existing browser QA script.
+
+Skipped or deferred: Hosted verification for this local revision.
+
+Latest migration: `0003_roadmap_review_outcomes`.
+
+Open questions or spec conflicts: The latest mockup supersedes the earlier four-across cards and stronger color accents. Business flows and evidence rules still apply.
+
+### 2026-12-01, Frontend UI refresh
+
+Built: Color-accented light and navy themes, persistent keyboard-accessible theme toggle, distinct display and workspace typography, shorter workflow copy, and four dashboard KPI cards with related charts immediately below. Fixed the Campaigns and Segments batch selectors so lengthy filenames can shrink on narrow screens. Updated `docs/DESIGN-UI.md` to reflect the supplied reference and final palette.
+
+Commands run and results: `python scripts/run.py lint` passed Ruff, ESLint, and TypeScript. `pnpm --dir apps/web test` passed 6/6. The production Next.js build and all 10 Chromium Playwright tests passed with isolated PostgreSQL and Redis data. Browser coverage includes the mobile Campaigns filter, device theme, keyboard toggle, persisted choice, upload and scoring, campaign approval and export, and the roadmap flows. The local stack was rebuilt with `python scripts/run.py up`. The homepage, sign-in, populated dashboard, campaign list, pilot results, and customer explanation were checked at 320, 390, and 1440 px in both themes. No document overflow appeared on those screens.
+
+Skills and tools used: Loaded the Impeccable typography and copy guidance manually. The launcher was unavailable. Read the Vercel Web Interface Guidelines and Linear design refresh. Chromium Playwright ran locally. Instrument Serif is bundled under its SIL Open Font License.
+
+Skipped or deferred: Hosted verification for this local revision.
+
+Latest migration: `0003_roadmap_review_outcomes`.
+
+Open questions or spec conflicts: The latest user direction replaced the initial grayscale palette with color accents sourced from the supplied reference. The business specifications and evidence labels still apply.
 
 ### 2026-11-30, P14 roadmap release checks
 

@@ -135,22 +135,22 @@ export function getRiskTierStyle(tier: RiskTier | null | undefined): {
     case "high":
       return {
         label: RISK_TIER_LABELS.high,
-        className: "border-[#fca5a5] bg-[#fef2f2] text-[#991b1b]",
+        className: "risk-badge risk-badge-high",
       };
     case "medium":
       return {
         label: RISK_TIER_LABELS.medium,
-        className: "border-[#fcd34d] bg-[#fffbeb] text-[#92400e]",
+        className: "risk-badge risk-badge-medium",
       };
     case "low":
       return {
         label: RISK_TIER_LABELS.low,
-        className: "border-[#86efac] bg-[#f0fdf4] text-[#166534]",
+        className: "risk-badge risk-badge-low",
       };
     default:
       return {
         label: "Unscored",
-        className: "border-[#cbd5e1] bg-[#f1f5f9] text-[#334155]",
+        className: "border-[var(--border-strong)] bg-[var(--bg-chrome)] text-[var(--ink-secondary)]",
       };
   }
 }
@@ -177,38 +177,38 @@ export function getBatchStatusStyle(status: string): {
     case "completed":
       return {
         label: BATCH_STATUS_LABELS.completed,
-        className: "border-[#86efac] bg-[#f0fdf4] text-[#166534]",
-        dotClassName: "bg-[#15803d]",
+        className: "border-[var(--border-strong)] bg-[var(--bg-chrome)] text-[var(--ink-primary)]",
+        dotClassName: "bg-[var(--ink-primary)]",
       };
     case "scoring":
       return {
         label: BATCH_STATUS_LABELS.scoring,
-        className: "border-[#93c5fd] bg-[#eff6ff] text-[#1e40af]",
-        dotClassName: "bg-[#1d4ed8]",
+        className: "border-[var(--border-strong)] bg-[var(--accent-soft)] text-[var(--accent-primary)]",
+        dotClassName: "bg-[var(--ink-primary)]",
       };
     case "queued":
       return {
         label: BATCH_STATUS_LABELS.queued,
-        className: "border-[#fcd34d] bg-[#fffbeb] text-[#92400e]",
-        dotClassName: "bg-[#d97706]",
+        className: "border-[var(--border-strong)] bg-[var(--bg-chrome)] text-[var(--ink-secondary)]",
+        dotClassName: "bg-[var(--ink-muted)]",
       };
     case "failed":
       return {
         label: BATCH_STATUS_LABELS.failed,
-        className: "border-[#fca5a5] bg-[#fef2f2] text-[#991b1b]",
-        dotClassName: "bg-[#b91c1c]",
+        className: "border-[var(--control-border)] bg-[var(--bg-chrome)] text-[var(--ink-primary)]",
+        dotClassName: "bg-[var(--ink-primary)]",
       };
     case "validation_failed":
       return {
         label: BATCH_STATUS_LABELS.validation_failed,
-        className: "border-[#fda4af] bg-[#fff1f2] text-[#9f1239]",
-        dotClassName: "bg-[#be123c]",
+        className: "border-[var(--control-border)] bg-[var(--bg-chrome)] text-[var(--ink-primary)]",
+        dotClassName: "bg-[var(--ink-primary)]",
       };
     default:
       return {
         label: status,
-        className: "border-[#cbd5e1] bg-[#f1f5f9] text-[#334155]",
-        dotClassName: "bg-[#64748b]",
+        className: "border-[var(--border-strong)] bg-[var(--bg-chrome)] text-[var(--ink-secondary)]",
+        dotClassName: "bg-[var(--ink-muted)]",
       };
   }
 }
@@ -232,32 +232,32 @@ export function getCampaignStatusStyle(status: string): {
     case "draft":
       return {
         label: CAMPAIGN_STATUS_LABELS.draft,
-        className: "border-[#cbd5e1] bg-[#f8fafc] text-[#334155]",
-        dotClassName: "bg-[#64748b]",
+        className: "border-[var(--border-strong)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)]",
+        dotClassName: "bg-[var(--ink-muted)]",
       };
     case "previewed":
       return {
         label: CAMPAIGN_STATUS_LABELS.previewed,
-        className: "border-[#93c5fd] bg-[#eff6ff] text-[#1e40af]",
-        dotClassName: "bg-[#1d4ed8]",
+        className: "border-[var(--border-strong)] bg-[var(--accent-soft)] text-[var(--accent-primary)]",
+        dotClassName: "bg-[var(--ink-primary)]",
       };
     case "approved":
       return {
         label: CAMPAIGN_STATUS_LABELS.approved,
-        className: "border-[#86efac] bg-[#f0fdf4] text-[#166534]",
-        dotClassName: "bg-[#15803d]",
+        className: "border-[var(--border-strong)] bg-[var(--bg-chrome)] text-[var(--ink-primary)]",
+        dotClassName: "bg-[var(--ink-primary)]",
       };
     case "archived":
       return {
         label: CAMPAIGN_STATUS_LABELS.archived,
-        className: "border-[#fcd34d] bg-[#fffbeb] text-[#92400e]",
-        dotClassName: "bg-[#d97706]",
+        className: "border-[var(--border-strong)] bg-[var(--bg-chrome)] text-[var(--ink-secondary)]",
+        dotClassName: "bg-[var(--ink-muted)]",
       };
     default:
       return {
         label: status,
-        className: "border-[#cbd5e1] bg-[#f1f5f9] text-[#334155]",
-        dotClassName: "bg-[#64748b]",
+        className: "border-[var(--border-strong)] bg-[var(--bg-chrome)] text-[var(--ink-secondary)]",
+        dotClassName: "bg-[var(--ink-muted)]",
       };
   }
 }
@@ -306,27 +306,27 @@ export function getComparisonPreviewStateStyle(state: string): {
     case "ready":
       return {
         label: COMPARISON_PREVIEW_STATE_LABELS.ready,
-        className: "border-[#86efac] bg-[#f0fdf4] text-[#166534]",
+        className: "border-[var(--border-strong)] bg-[var(--bg-chrome)] text-[var(--ink-primary)]",
       };
     case "running":
       return {
         label: COMPARISON_PREVIEW_STATE_LABELS.running,
-        className: "border-[#93c5fd] bg-[#eff6ff] text-[#1e40af]",
+        className: "border-[var(--border-strong)] bg-[var(--accent-soft)] text-[var(--accent-primary)]",
       };
     case "missing":
       return {
         label: COMPARISON_PREVIEW_STATE_LABELS.missing,
-        className: "border-[#fcd34d] bg-[#fffbeb] text-[#92400e]",
+        className: "border-[var(--border-strong)] bg-[var(--bg-chrome)] text-[var(--ink-secondary)]",
       };
     case "stale":
       return {
         label: COMPARISON_PREVIEW_STATE_LABELS.stale,
-        className: "border-[#fca5a5] bg-[#fef2f2] text-[#991b1b]",
+        className: "border-[var(--control-border)] bg-[var(--bg-chrome)] text-[var(--ink-primary)]",
       };
     default:
       return {
         label: state,
-        className: "border-[#cbd5e1] bg-[#f1f5f9] text-[#334155]",
+        className: "border-[var(--border-strong)] bg-[var(--bg-chrome)] text-[var(--ink-secondary)]",
       };
   }
 }

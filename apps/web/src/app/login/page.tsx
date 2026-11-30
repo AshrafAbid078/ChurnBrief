@@ -5,7 +5,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { ApiRequestError } from "@/lib/api/client";
 import { useCurrentUser, useLoginMutation } from "@/lib/api/queries";
+import { BrandIdentity } from "@/components/ui/BrandIdentity";
+import { EyeIcon } from "@/components/ui/Icons";
 import { KpiRowSkeleton } from "@/components/ui/States";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 
 function sanitizeNextPath(raw: string | null): string {
   const origin = "https://churnbrief.invalid";
@@ -37,6 +40,7 @@ function LoginFormContent() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
 
   // Skip probing /auth/me when AppShell just bounced here from a protected route.
@@ -57,6 +61,7 @@ function LoginFormContent() {
       return;
     }
 
+    setShowPassword(false);
     try {
       await login.mutateAsync({
         email: email.trim(),
@@ -80,17 +85,21 @@ function LoginFormContent() {
 
   return (
     <main className="grid min-h-dvh place-items-center px-4 py-10 sm:px-8">
-      <div className="w-full max-w-md overflow-hidden rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)]">
-        <div className="border-b border-[var(--border-subtle)] px-6 py-5 sm:px-8">
-          <Link href="/" aria-label="ChurnBrief home" className="brand-mark">CB</Link>
+      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+        <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-6 py-4 sm:px-8">
+          <Link href="/" aria-label="ChurnBrief home" className="workspace-brand flex items-center gap-2.5">
+            <BrandIdentity />
+          </Link>
+          <ThemeToggle />
         </div>
         <div className="p-6 sm:p-8">
-          <h1 className="workspace-heading">Sign in to ChurnBrief</h1>
+          <h1 className="font-display text-[2.75rem] leading-none text-balance">Sign in to ChurnBrief</h1>
+          <p className="workspace-intro">Use your local account to open the workspace.</p>
 
           {errorText && (
             <div
               role="alert"
-              className="mt-4 rounded-[8px] border border-[#fca5a5] bg-[#fef2f2] px-3.5 py-2.5 text-sm text-[#991b1b]"
+              className="mt-4 rounded-[8px] border border-[var(--control-border)] bg-[var(--bg-chrome)] px-3.5 py-2.5 text-sm text-[var(--ink-primary)]"
             >
               {errorText}
             </div>
@@ -113,7 +122,7 @@ function LoginFormContent() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="mt-1.5 block h-11 w-full rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--ink-primary)]"
+                className="mt-2 block h-12 w-full rounded-lg border border-[var(--control-border)] bg-[var(--bg-surface)] px-3 text-base text-[var(--ink-primary)]"
               />
             </div>
 
@@ -124,22 +133,37 @@ function LoginFormContent() {
               >
                 Password
               </label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="mt-1.5 block h-11 w-full rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--ink-primary)]"
-              />
+              <div className="relative mt-2">
+                <input
+                  id="password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="block h-12 w-full rounded-lg border border-[var(--control-border)] bg-[var(--bg-surface)] ps-3 pe-13 text-base text-[var(--ink-primary)] [&::-ms-reveal]:hidden"
+                />
+                <button
+                  type="button"
+                  aria-controls="password"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  title={showPassword ? "Hide password" : "Show password"}
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute inset-y-px end-px grid w-12 place-items-center rounded-e-lg text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] focus-visible:outline-offset-[-3px]"
+                >
+                  <EyeIcon hidden={showPassword} className="size-5" />
+                </button>
+              </div>
             </div>
 
             <button
               type="submit"
               disabled={login.isPending}
-              className="inline-flex h-11 w-full items-center justify-center rounded-[6px] bg-[var(--accent-primary)] px-4 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[var(--accent-primary-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex h-12 w-full items-center justify-center rounded-lg bg-[var(--accent-primary)] px-4 text-base font-semibold text-[var(--on-accent)] transition-colors duration-150 hover:bg-[var(--accent-primary-hover)] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {login.isPending ? "Signing in…" : "Sign in"}
             </button>

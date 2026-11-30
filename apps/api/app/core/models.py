@@ -11,6 +11,7 @@ from app.modules.campaigns.models import (
     CampaignOutcome,
 )
 from app.modules.customers.models import Customer, Prediction
+from app.modules.feedback.models import FeedbackMessage
 
 __all__ = [
     "ActionCatalog",
@@ -20,6 +21,7 @@ __all__ = [
     "CampaignAssignment",
     "CampaignOutcome",
     "Customer",
+    "FeedbackMessage",
     "ModelVersion",
     "Prediction",
     "Session",

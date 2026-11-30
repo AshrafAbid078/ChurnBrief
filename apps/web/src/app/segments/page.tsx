@@ -70,7 +70,7 @@ function SegmentsContent() {
         <div className="flex flex-wrap items-center gap-2">
           <EvidenceBadge kind="predicted" />
           {batches.length > 0 && activeBatch && (
-            <label className="flex items-center gap-2 text-xs font-medium text-[var(--ink-muted)]">
+            <label className="flex min-w-0 max-w-full items-center gap-2 text-xs font-medium text-[var(--ink-muted)]">
               <span>Batch</span>
               <select
                 aria-label="Select batch for segments"
@@ -78,7 +78,7 @@ function SegmentsContent() {
                 onChange={(e) =>
                   router.replace(`/segments?batch_id=${encodeURIComponent(e.target.value)}`)
                 }
-                className="h-11 max-w-[260px] truncate rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-sm text-[var(--ink-primary)]"
+                className="h-11 min-w-0 max-w-[16.25rem] truncate rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-sm text-[var(--ink-primary)]"
               >
                 {batches.map((b) => (
                   <option key={b.id} value={b.id}>
@@ -179,7 +179,7 @@ function SegmentsContent() {
 
                   <dl className="grid grid-cols-2 gap-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
                     <div>
-                      <dt className="text-[11px] font-medium text-[var(--ink-muted)]">
+                      <dt className="text-xs font-medium text-[var(--ink-muted)]">
                         Customers
                       </dt>
                       <dd className="mt-0.5 text-lg font-semibold tabular-nums text-[var(--ink-primary)]">
@@ -187,7 +187,7 @@ function SegmentsContent() {
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[11px] font-medium text-[var(--ink-muted)]">
+                      <dt className="text-xs font-medium text-[var(--ink-muted)]">
                         {EXPOSURE_LABELS.revenueAtRiskTitle}
                       </dt>
                       <dd className="mt-0.5 text-lg font-semibold tabular-nums text-[var(--ink-primary)]">
@@ -195,7 +195,7 @@ function SegmentsContent() {
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[11px] font-medium text-[var(--ink-muted)]">
+                      <dt className="text-xs font-medium text-[var(--ink-muted)]">
                         Avg churn prob (Predicted)
                       </dt>
                       <dd className="mt-0.5 text-sm font-semibold tabular-nums text-[var(--ink-secondary)]">
@@ -203,7 +203,7 @@ function SegmentsContent() {
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[11px] font-medium text-[var(--ink-muted)]">
+                      <dt className="text-xs font-medium text-[var(--ink-muted)]">
                         Avg tenure / charge
                       </dt>
                       <dd className="mt-0.5 text-sm font-medium tabular-nums text-[var(--ink-secondary)]">
@@ -224,7 +224,7 @@ function SegmentsContent() {
                   {isAnalyst && (
                     <Link
                       href={`/campaigns/new?batch_id=${encodeURIComponent(data.batch_id)}&segment=${encodeURIComponent(segment.key)}`}
-                      className="inline-flex min-h-11 items-center rounded-[6px] bg-[var(--accent-primary)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
+                      className="inline-flex min-h-11 items-center rounded-[6px] bg-[var(--accent-primary)] px-3.5 text-xs font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-primary-hover)]"
                     >
                       Draft campaign
                     </Link>

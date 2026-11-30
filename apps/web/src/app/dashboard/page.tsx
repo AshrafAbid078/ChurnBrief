@@ -7,6 +7,7 @@ import { AppShell } from "@/components/AppShell";
 import { ContractExposureChart } from "@/components/charts/ContractExposureChart";
 import { ProbabilityHistogramChart } from "@/components/charts/ProbabilityHistogramChart";
 import { EvidenceBadge, RiskTierBadge } from "@/components/ui/Badges";
+import { WarningIcon } from "@/components/ui/Icons";
 import {
   KpiRowSkeleton,
   PanelSkeleton,
@@ -20,7 +21,30 @@ import {
   formatInteger,
   formatProbability,
 } from "@/lib/format";
-import { BATCH_UI_LABELS, EVIDENCE_LABELS, EXPOSURE_LABELS } from "@/lib/labels";
+import { BATCH_UI_LABELS, EXPOSURE_LABELS } from "@/lib/labels";
+
+function DashboardMetric({
+  label,
+  value,
+  detail,
+  warning = false,
+}: {
+  label: string;
+  value: string;
+  detail: React.ReactNode;
+  warning?: boolean;
+}) {
+  return (
+    <article className="dashboard-card">
+      <div className="flex items-start justify-between gap-2">
+        <h2 className="text-sm font-semibold">{label}</h2>
+        {warning && <WarningIcon className="size-[18px] shrink-0 text-[var(--risk-high-ink)]" />}
+      </div>
+      <p className={`metric-value ${warning ? "text-[var(--risk-high-ink)]" : ""}`}>{value}</p>
+      <div className="text-xs text-[var(--ink-muted)]">{detail}</div>
+    </article>
+  );
+}
 
 function DashboardContent() {
   const router = useRouter();
@@ -44,29 +68,29 @@ function DashboardContent() {
   return (
     <AppShell
       title="Retention Risk Dashboard"
-      subtitle="Review churn risk and annualized revenue exposure for the selected batch."
+      compactHeader
       actions={
         selectedBatch && batches.length > 0 ? (
-          <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
-            <label htmlFor="batch-select" className="text-xs font-medium text-[var(--ink-muted)]">
-              Batch
-            </label>
-            <select
-              id="batch-select"
-              value={selectedBatch.id}
-              onChange={(e) => handleBatchChange(e.target.value)}
-              className="h-11 w-full min-w-0 max-w-full truncate rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-sm text-[var(--ink-primary)] sm:w-auto sm:max-w-[20rem]"
-            >
-              {batches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.filename} ({formatDate(b.created_at)} · {b.status})
-                </option>
-              ))}
-            </select>
+          <div className="flex min-w-0 flex-col items-start gap-3 sm:flex-row sm:items-center">
+            <div className="flex h-11 w-full min-w-0 items-center gap-2 rounded-lg border border-[var(--control-border)] bg-[var(--bg-surface)] px-3 sm:flex-1">
+              <label htmlFor="batch-select" className="text-xs font-medium text-[var(--ink-muted)]">Batch</label>
+              <select
+                id="batch-select"
+                value={selectedBatch.id}
+                onChange={(e) => handleBatchChange(e.target.value)}
+                className="h-full min-w-0 flex-1 truncate bg-transparent text-sm text-[var(--ink-primary)]"
+              >
+                {batches.map((b) => (
+                  <option className="bg-[var(--bg-surface)]" key={b.id} value={b.id}>
+                    {b.filename} ({formatDate(b.created_at)} · {b.status})
+                  </option>
+                ))}
+              </select>
+            </div>
             {isCompleted ? (
               <Link
                 href={`/customers?batch_id=${selectedBatch.id}`}
-                className="inline-flex h-11 items-center rounded-[6px] bg-[var(--accent-primary)] px-3 text-sm font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
+                className="inline-flex h-11 shrink-0 items-center rounded-lg bg-[var(--dashboard-action)] px-3.5 text-sm font-semibold text-white hover:bg-[var(--dashboard-action-hover)]"
               >
                 Explore customers
               </Link>
@@ -86,7 +110,7 @@ function DashboardContent() {
     >
       {batchesQuery.isLoading ? (
         <div className="space-y-6">
-          <KpiRowSkeleton />
+          <KpiRowSkeleton compact />
           <PanelSkeleton />
         </div>
       ) : batchesQuery.isError ? (
@@ -115,7 +139,7 @@ function DashboardContent() {
               {isAnalyst && (
                 <Link
                   href="/batches"
-                  className="inline-flex h-11 items-center rounded-[6px] bg-[var(--accent-primary)] px-3.5 text-sm font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
+                  className="inline-flex h-11 items-center rounded-[6px] bg-[var(--accent-primary)] px-3.5 text-sm font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-primary-hover)]"
                 >
                   Upload CSV batch
                 </Link>
@@ -150,16 +174,9 @@ function DashboardContent() {
           }
         />
       ) : summaryQuery.isLoading ? (
-        <div className="space-y-6">
-          <KpiRowSkeleton />
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-            <div className="xl:col-span-7">
-              <PanelSkeleton />
-            </div>
-            <div className="xl:col-span-5">
-              <PanelSkeleton />
-            </div>
-          </div>
+        <div className="space-y-4">
+          <KpiRowSkeleton compact />
+          <PanelSkeleton height="h-96" />
         </div>
       ) : summaryQuery.isError || !summaryQuery.data ? (
         (() => {
@@ -174,83 +191,52 @@ function DashboardContent() {
           );
         })()
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-4">
           {/* KPI strip */}
           <section
             aria-label="Batch summary metrics"
-            className="metric-strip"
+            className="dashboard-metrics"
           >
-            <article>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-[var(--ink-muted)]">
-                  Scored customers
-                </span>
-                <span className="rounded bg-[var(--bg-chrome)] px-2 py-0.5 font-mono text-[11px] text-[var(--ink-secondary)]">
-                  {summaryQuery.data.model_version}
-                </span>
-              </div>
-              <p className="mt-2 text-[26px] font-semibold leading-tight tracking-[-0.02em] tabular-nums text-[var(--ink-primary)]">
-                {formatInteger(summaryQuery.data.total_customers)}
-              </p>
-              <p className="mt-1.5 text-xs text-[var(--ink-muted)]">
-                In the selected batch
-              </p>
-            </article>
-
-            <article>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-[var(--ink-muted)]">
-                  Average churn probability
-                </span>
-              </div>
-              <p className="mt-2 text-[26px] font-semibold leading-tight tracking-[-0.02em] tabular-nums text-[var(--ink-primary)]">
-                {formatProbability(summaryQuery.data.avg_churn_probability)}
-              </p>
-              <p className="mt-1.5 text-xs text-[var(--ink-muted)]">
-                {EVIDENCE_LABELS.predicted}
-              </p>
-            </article>
-
-            <article>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-[var(--ink-muted)]">
-                  High-risk customers
-                </span>
-              </div>
-              <p className="mt-2 text-[26px] font-semibold leading-tight tracking-[-0.02em] tabular-nums text-[var(--ink-primary)]">
-                {formatInteger(summaryQuery.data.high_risk_count)}
-              </p>
-              <p className="mt-1.5 text-xs tabular-nums text-[var(--ink-muted)]">
-                {summaryQuery.data.total_customers > 0
-                  ? `${((summaryQuery.data.high_risk_count / summaryQuery.data.total_customers) * 100).toFixed(1)}% of batch (>= ${Math.round(summaryQuery.data.thresholds.high * 100)}% risk)`
-                  : "0.0% of batch"}
-              </p>
-            </article>
-
-            <article>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-[var(--ink-muted)]">
-                  {EXPOSURE_LABELS.revenueAtRiskTitle}
-                </span>
-              </div>
-              <p className="mt-2 text-[1.375rem] font-semibold leading-tight tracking-[-0.02em] tabular-nums text-[var(--ink-primary)] sm:text-[26px]">
-                {formatCurrency(summaryQuery.data.total_revenue_at_risk, true)}
-              </p>
-              <p className="mt-1.5 text-xs text-[var(--ink-muted)]">
-                {EVIDENCE_LABELS.predicted}
-              </p>
-            </article>
+            <DashboardMetric
+              label="Scored customers"
+              value={formatInteger(summaryQuery.data.total_customers)}
+              detail={<span className="rounded-md bg-[var(--bg-chrome)] px-2 py-0.5 font-medium">Active batch</span>}
+            />
+            <DashboardMetric
+              label="Average churn probability"
+              value={formatProbability(summaryQuery.data.avg_churn_probability)}
+              detail={<EvidenceBadge kind="predicted" />}
+            />
+            <DashboardMetric
+              label="High-risk customers"
+              value={formatInteger(summaryQuery.data.high_risk_count)}
+              warning={summaryQuery.data.high_risk_count > 0}
+              detail={`${formatProbability(summaryQuery.data.high_risk_count / Math.max(1, summaryQuery.data.total_customers))} of the batch`}
+            />
+            <DashboardMetric
+              label={EXPOSURE_LABELS.revenueAtRiskTitle}
+              value={formatCurrency(summaryQuery.data.total_revenue_at_risk, true)}
+              detail={<EvidenceBadge kind="predicted" />}
+            />
           </section>
+
+          <ProbabilityHistogramChart
+            bins={summaryQuery.data.histogram}
+            highThreshold={summaryQuery.data.thresholds.high}
+            mediumThreshold={summaryQuery.data.thresholds.medium}
+          />
+
+          <ContractExposureChart items={summaryQuery.data.revenue_at_risk_by_contract} />
 
           {/* Tier breakdown bar */}
           <section className="rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-[var(--ink-primary)]">
-                  Risk Tier Breakdown
+                  Customers by risk tier
                 </h2>
                 <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
-                  Select a tier to explore its customers.
+                  Open a tier to see the customers in it.
                 </p>
               </div>
               <EvidenceBadge kind="predicted" />
@@ -270,15 +256,15 @@ function DashboardContent() {
                   >
                     <div
                       style={{ width: `${highPct}%` }}
-                      className="bg-[#b91c1c]"
+                      className="bg-[var(--risk-high)]"
                     />
                     <div
                       style={{ width: `${medPct}%` }}
-                      className="bg-[#d97706]"
+                      className="bg-[var(--risk-medium)]"
                     />
                     <div
                       style={{ width: `${lowPct}%` }}
-                      className="bg-[#15803d]"
+                      className="bg-[var(--risk-low)]"
                     />
                   </div>
 
@@ -289,19 +275,19 @@ function DashboardContent() {
                           tier: "high" as const,
                           count: summaryQuery.data.tier_counts.high,
                           pct: highPct,
-                          rule: `>= ${Math.round(summaryQuery.data.thresholds.high * 100)}% probability`,
+                          rule: `${formatProbability(summaryQuery.data.thresholds.high)} or higher`,
                         },
                         {
                           tier: "medium" as const,
                           count: summaryQuery.data.tier_counts.medium,
                           pct: medPct,
-                          rule: `${Math.round(summaryQuery.data.thresholds.medium * 100)}–${Math.round(summaryQuery.data.thresholds.high * 100)}% probability`,
+                          rule: `${formatProbability(summaryQuery.data.thresholds.medium)} to under ${formatProbability(summaryQuery.data.thresholds.high)}`,
                         },
                         {
                           tier: "low" as const,
                           count: summaryQuery.data.tier_counts.low,
                           pct: lowPct,
-                          rule: `< ${Math.round(summaryQuery.data.thresholds.medium * 100)}% probability`,
+                          rule: `Under ${formatProbability(summaryQuery.data.thresholds.medium)}`,
                         },
                       ] as const
                     ).map((entry) => (
@@ -331,22 +317,6 @@ function DashboardContent() {
               );
             })()}
           </section>
-
-          {/* Charts split */}
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-            <div className="min-w-0 xl:col-span-7">
-              <ProbabilityHistogramChart
-                bins={summaryQuery.data.histogram}
-                highThreshold={summaryQuery.data.thresholds.high}
-                mediumThreshold={summaryQuery.data.thresholds.medium}
-              />
-            </div>
-            <div className="min-w-0 xl:col-span-5">
-              <ContractExposureChart
-                items={summaryQuery.data.revenue_at_risk_by_contract}
-              />
-            </div>
-          </div>
 
           {/* Highest predicted risk customers table */}
           <section className="overflow-hidden rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)]">
@@ -440,7 +410,7 @@ export default function DashboardPage() {
     <Suspense
       fallback={
         <div className="mx-auto max-w-7xl p-6">
-          <KpiRowSkeleton />
+          <KpiRowSkeleton compact />
         </div>
       }
     >

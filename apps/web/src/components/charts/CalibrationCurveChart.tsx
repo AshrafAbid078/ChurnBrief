@@ -6,13 +6,13 @@ import {
   LineChart,
   ReferenceLine,
   ResponsiveContainer,
-  Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
 import type { CalibrationCurvePayload } from "@/lib/api/types";
 import { MODEL_LABELS } from "@/lib/labels";
 import { EvidenceBadge } from "../ui/Badges";
+import { ChartTooltip } from "./ChartTooltip";
 
 export function CalibrationCurveChart({
   curve,
@@ -63,25 +63,26 @@ export function CalibrationCurveChart({
             data={points}
             margin={{ top: 10, right: 16, left: 0, bottom: 12 }}
           >
-            <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" />
+            <CartesianGrid stroke="var(--border-subtle)" strokeDasharray="3 3" />
             <XAxis
               dataKey="probPred"
               type="number"
               domain={[0, 1]}
-              tick={{ fill: "#475569", fontSize: 11 }}
+              tick={{ fill: "var(--ink-muted)", fontSize: 12 }}
               tickFormatter={(v) => `${Math.round(Number(v) * 100)}%`}
-              axisLine={{ stroke: "#cbd5e1" }}
+              axisLine={{ stroke: "var(--border-strong)" }}
             />
             <YAxis
               type="number"
               domain={[0, 1]}
-              tick={{ fill: "#475569", fontSize: 11 }}
+              tick={{ fill: "var(--ink-muted)", fontSize: 12 }}
               tickFormatter={(v) => `${Math.round(Number(v) * 100)}%`}
               axisLine={false}
               tickLine={false}
               width={44}
             />
-            <Tooltip
+            <ChartTooltip
+              cursor={{ stroke: "var(--border-strong)" }}
               labelFormatter={(label) =>
                 `Mean predicted: ${(Number(label) * 100).toFixed(1)}%`
               }
@@ -92,23 +93,18 @@ export function CalibrationCurveChart({
                   "Observed churn rate",
                 ];
               }}
-              contentStyle={{
-                borderRadius: "8px",
-                borderColor: "#cbd5e1",
-                fontSize: "12px",
-              }}
             />
             <ReferenceLine
               segment={[{ x: 0, y: 0 }, { x: 1, y: 1 }]}
-              stroke="#64748b"
+              stroke="var(--ink-muted)"
               strokeDasharray="5 5"
             />
             <Line
               type="monotone"
               dataKey="probTrue"
-              stroke="#1e40af"
+              stroke="var(--accent-primary)"
               strokeWidth={2.5}
-              dot={{ r: 4, fill: "#1e40af" }}
+              dot={{ r: 4, fill: "var(--accent-primary)" }}
               activeDot={{ r: 5 }}
               isAnimationActive={false}
             />
@@ -118,11 +114,11 @@ export function CalibrationCurveChart({
 
       <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-[var(--ink-secondary)]">
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-0.5 w-4 bg-[#1e40af]" aria-hidden="true" />
+          <span className="h-0.5 w-4 bg-[var(--accent-primary)]" aria-hidden="true" />
           Calibrated model (observed vs. predicted)
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-0.5 w-4 border-t border-dashed border-[#64748b]" aria-hidden="true" />
+          <span className="h-0.5 w-4 border-t border-dashed border-[var(--ink-muted)]" aria-hidden="true" />
           Perfect calibration diagonal
         </span>
       </div>

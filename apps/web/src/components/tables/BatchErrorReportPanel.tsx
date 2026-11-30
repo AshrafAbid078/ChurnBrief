@@ -35,19 +35,19 @@ export function BatchErrorReportPanel({
   return (
     <section
       aria-label="Validation error report"
-      className="overflow-hidden rounded-[10px] border border-[#fda4af] bg-[var(--bg-surface)]"
+      className="overflow-hidden rounded-[10px] border border-[var(--control-border)] bg-[var(--bg-surface)]"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#fecdd3] bg-[#fff1f2] px-5 py-4">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-strong)] bg-[var(--bg-chrome)] px-5 py-4">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-[#9f1239]">
+            <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-[var(--ink-primary)]">
               Validation Error Report
             </h2>
-            <span className="rounded bg-white px-2 py-0.5 font-mono text-xs text-[#881337] ring-1 ring-inset ring-[#fda4af]">
+            <span className="rounded bg-white px-2 py-0.5 font-mono text-xs text-[var(--ink-primary)] ring-1 ring-inset ring-[var(--control-border)]">
               {resolvedFilename}
             </span>
           </div>
-          <p className="text-xs text-[#881337]">
+          <p className="text-xs text-[var(--ink-primary)]">
             {totalErrorCount > reportErrors.length && reportErrors.length > 0
               ? `Showing first ${formatInteger(reportErrors.length)} of ${formatInteger(totalErrorCount)} validation errors.`
               : `${formatInteger(totalErrorCount)} validation ${totalErrorCount === 1 ? "error" : "errors"} found.`}{" "}
@@ -59,7 +59,7 @@ export function BatchErrorReportPanel({
           <a
             href={getBatchErrorsCsvUrl(batchId)}
             download={`batch-${batchId}-errors.csv`}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-[6px] border border-[#fda4af] bg-white px-3 text-xs font-semibold text-[#9f1239] transition-colors duration-150 hover:bg-[#ffe4e6]"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-[6px] border border-[var(--control-border)] bg-white px-3 text-xs font-semibold text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--bg-hover)]"
           >
             <DownloadIcon className="h-4 w-4 shrink-0" />
             <span>Download errors CSV</span>

@@ -107,7 +107,7 @@ export function CampaignPreviewResults({
         <section
           role="status"
           aria-label="Zero-result explanation"
-          className="rounded-[10px] border border-[#fcd34d] bg-[#fffbeb] p-5 text-sm text-[#92400e]"
+          className="rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-chrome)] p-5 text-sm text-[var(--ink-secondary)]"
         >
           <h3 className="font-semibold">No customers selected in this scenario</h3>
           <p className="mt-1 max-w-[74ch] text-xs leading-relaxed">

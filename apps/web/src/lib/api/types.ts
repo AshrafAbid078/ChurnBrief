@@ -3,6 +3,8 @@ import type { components } from "./schema";
 export type UserRole = components["schemas"]["UserRole"];
 export type UserResponse = components["schemas"]["UserResponse"];
 export type LoginRequest = components["schemas"]["LoginRequest"];
+export type FeedbackCreateRequest = components["schemas"]["FeedbackCreateRequest"];
+export type FeedbackListResponse = components["schemas"]["FeedbackListResponse"];
 
 export type BatchItemResponse = components["schemas"]["BatchItemResponse"];
 export type BatchListResponse = components["schemas"]["BatchListResponse"];

@@ -39,7 +39,7 @@ export function AssumptionsPanel({ campaign }: AssumptionsPanelProps) {
           <dd className="mt-1 text-base font-semibold tabular-nums text-[var(--ink-primary)]">
             {formatCurrency(campaign.budget)}
           </dd>
-          <dd className="text-[11px] text-[var(--ink-muted)]">
+          <dd className="text-xs text-[var(--ink-muted)]">
             {EVIDENCE_LABELS.calculatedScenario}
           </dd>
         </div>
@@ -51,7 +51,7 @@ export function AssumptionsPanel({ campaign }: AssumptionsPanelProps) {
           <dd className="mt-1 text-base font-semibold tabular-nums text-[var(--ink-primary)]">
             {formatPercent(campaign.margin, 1)}
           </dd>
-          <dd className="text-[11px] text-[var(--ink-muted)]">
+          <dd className="text-xs text-[var(--ink-muted)]">
             {EVIDENCE_LABELS.assumed}
           </dd>
         </div>
@@ -63,7 +63,7 @@ export function AssumptionsPanel({ campaign }: AssumptionsPanelProps) {
           <dd className="mt-1 text-base font-semibold tabular-nums text-[var(--ink-primary)]">
             {formatInteger(campaign.horizon_months)} months
           </dd>
-          <dd className="text-[11px] text-[var(--ink-muted)]">
+          <dd className="text-xs text-[var(--ink-muted)]">
             {EVIDENCE_LABELS.assumed}
           </dd>
         </div>
@@ -75,7 +75,7 @@ export function AssumptionsPanel({ campaign }: AssumptionsPanelProps) {
           <dd className="mt-1 text-base font-semibold tabular-nums text-[var(--ink-primary)]">
             {formatPercent(campaign.min_probability, 1)}
           </dd>
-          <dd className="text-[11px] text-[var(--ink-muted)]">
+          <dd className="text-xs text-[var(--ink-muted)]">
             {EVIDENCE_LABELS.predicted} threshold
           </dd>
         </div>
@@ -87,7 +87,7 @@ export function AssumptionsPanel({ campaign }: AssumptionsPanelProps) {
           <dd className="mt-1 truncate text-sm font-semibold text-[var(--ink-primary)]">
             {campaign.batch_filename}
           </dd>
-          <dd className="font-mono text-[11px] text-[var(--ink-muted)]">
+          <dd className="font-mono text-xs text-[var(--ink-muted)]">
             Model {campaign.model_version ?? "—"}
           </dd>
         </div>
@@ -107,7 +107,7 @@ export function AssumptionsPanel({ campaign }: AssumptionsPanelProps) {
           <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
             Snapshotted Action Assumptions ({campaign.actions.length})
           </h3>
-          <span className="text-[11px] text-[var(--ink-muted)]">
+          <span className="text-xs text-[var(--ink-muted)]">
             Campaign-owned snapshot; insulated from later catalog edits
           </span>
         </div>
@@ -165,7 +165,7 @@ export function AssumptionsPanel({ campaign }: AssumptionsPanelProps) {
                         {action.eligibility.map((rule, idx) => (
                           <span
                             key={`${action.id}-rule-${idx}`}
-                            className="inline-flex rounded bg-[var(--bg-chrome)] px-2 py-0.5 font-mono text-[11px] text-[var(--ink-primary)] ring-1 ring-inset ring-[var(--border-subtle)]"
+                            className="inline-flex rounded bg-[var(--bg-chrome)] px-2 py-0.5 font-mono text-xs text-[var(--ink-primary)] ring-1 ring-inset ring-[var(--border-subtle)]"
                           >
                             {formatEligibilityRule(rule)}
                           </span>

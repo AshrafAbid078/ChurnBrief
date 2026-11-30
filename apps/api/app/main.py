@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 from redis import Redis
 from sqlalchemy import select, text
 
+from app.core.body_limit import BodyLimitMiddleware
 from app.core.config import Settings, get_settings
 from app.core.db import init_db, reset_db_engine
 from app.core.errors import register_exception_handlers
@@ -25,7 +26,6 @@ from app.ml_runtime.loader import (
 )
 from app.modules import ALL_ROUTERS
 from app.modules.batches.models import ModelVersion
-from app.modules.batches.upload_limit import UploadBodyLimitMiddleware
 
 logger = logging.getLogger("churnbrief.api")
 
@@ -152,7 +152,18 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     app.state.model_bundle = None
     app.state.model_error = None
 
-    app.add_middleware(UploadBodyLimitMiddleware, max_upload_mb=settings.max_upload_mb)
+    upload_limit = (
+        settings.max_upload_mb * 1024 * 1024 + 64 * 1024,
+        f"Upload exceeds the {settings.max_upload_mb} MB file limit with multipart overhead",
+    )
+    app.add_middleware(
+        BodyLimitMiddleware,
+        limits={
+            "/api/v1/batches": upload_limit,
+            "/api/v1/batches/preview": upload_limit,
+            "/api/v1/feedback": (32 * 1024, "Feedback request exceeds the size limit"),
+        },
+    )
     app.add_middleware(RequestIDMiddleware)
     app.add_middleware(
         CORSMiddleware,

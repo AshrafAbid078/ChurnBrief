@@ -106,7 +106,7 @@ export default function CampaignsPage() {
   return (
     <AppShell
       title="Retention Campaigns"
-      subtitle="Plan budgeted retention scenarios from completed batches, freeze previews, and govern manager approvals and CSV exports."
+      subtitle="Build a retention plan, compare a preview, or review a plan for approval."
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -129,7 +129,7 @@ export default function CampaignsPage() {
           {isAnalyst && (
             <Link
               href="/campaigns/new"
-              className="inline-flex min-h-11 items-center rounded-[6px] bg-[var(--accent-primary)] px-4 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[var(--accent-primary-hover)]"
+              className="inline-flex min-h-11 items-center rounded-[6px] bg-[var(--accent-primary)] px-4 text-sm font-semibold text-[var(--on-accent)] transition-colors duration-150 hover:bg-[var(--accent-primary-hover)]"
             >
               New campaign
             </Link>
@@ -176,7 +176,7 @@ export default function CampaignsPage() {
             </select>
           </label>
 
-          <label className="flex items-center gap-2 text-xs font-medium text-[var(--ink-muted)]">
+          <label className="flex min-w-0 max-w-full items-center gap-2 text-xs font-medium text-[var(--ink-muted)]">
             <span>Batch</span>
             <select
               aria-label="Filter by batch"
@@ -185,7 +185,7 @@ export default function CampaignsPage() {
                 setBatchFilter(e.target.value);
                 setPage(1);
               }}
-              className="h-11 max-w-[260px] truncate rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-sm text-[var(--ink-primary)]"
+              className="h-11 min-w-0 max-w-[16.25rem] truncate rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-sm text-[var(--ink-primary)]"
             >
               <option value="">All batches</option>
               {completedBatches.map((batch) => (
@@ -214,7 +214,7 @@ export default function CampaignsPage() {
         {duplicateError !== null && (
           <div
             role="alert"
-            className="rounded-[8px] border border-[#fca5a5] bg-[#fef2f2] px-4 py-3 text-sm text-[#991b1b]"
+            className="rounded-[8px] border border-[var(--control-border)] bg-[var(--bg-chrome)] px-4 py-3 text-sm text-[var(--ink-primary)]"
           >
             <p className="font-semibold">
               {formatApiErrorMessage(duplicateError).title}
@@ -228,7 +228,7 @@ export default function CampaignsPage() {
         {selectedForCompare.length > 0 && (
           <section
             aria-label="Comparison selection"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#93c5fd] bg-[#eff6ff] px-5 py-3 text-xs text-[#1e40af]"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[var(--border-strong)] bg-[var(--accent-soft)] px-5 py-3 text-xs text-[var(--accent-primary)]"
           >
             <span className="font-medium">
               {selectedForCompare.length === 2
@@ -239,7 +239,7 @@ export default function CampaignsPage() {
               {selectedForCompare.length === 2 && (
                 <Link
                   href={compareHref}
-                  className="inline-flex min-h-10 items-center rounded-[6px] bg-[var(--accent-primary)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
+                  className="inline-flex min-h-10 items-center rounded-[6px] bg-[var(--accent-primary)] px-3.5 text-xs font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-primary-hover)]"
                 >
                   Compare selected campaigns
                 </Link>
@@ -286,7 +286,7 @@ export default function CampaignsPage() {
               isAnalyst ? (
                 <Link
                   href="/campaigns/new"
-                  className="inline-flex min-h-11 items-center rounded-[6px] bg-[var(--accent-primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
+                  className="inline-flex min-h-11 items-center rounded-[6px] bg-[var(--accent-primary)] px-4 text-sm font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-primary-hover)]"
                 >
                   New campaign
                 </Link>

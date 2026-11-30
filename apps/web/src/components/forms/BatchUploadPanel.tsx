@@ -339,15 +339,15 @@ export function BatchUploadPanel({
         {clientWarning && (
           <div
             role="alert"
-            className="rounded-[8px] border border-[#fca5a5] bg-[#fef2f2] px-4 py-3 text-sm text-[#991b1b]"
+            className="rounded-[8px] border border-[var(--control-border)] bg-[var(--bg-chrome)] px-4 py-3 text-sm text-[var(--ink-primary)]"
           >
             {clientWarning}
           </div>
         )}
 
         {isUploading && (
-          <div className="space-y-2 rounded-[8px] border border-[#bfdbfe] bg-[#eff6ff] px-4 py-3">
-            <div className="flex items-center justify-between gap-2 text-xs font-medium text-[#1e40af]">
+          <div className="space-y-2 rounded-[8px] border border-[var(--border-strong)] bg-[var(--accent-soft)] px-4 py-3">
+            <div className="flex items-center justify-between gap-2 text-xs font-medium text-[var(--accent-primary)]">
               <span>
                 {uploadPercent < 100
                   ? `Uploading ${selectedFile?.name ?? "CSV"}...`
@@ -361,7 +361,7 @@ export function BatchUploadPanel({
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={uploadPercent}
-              className="h-2 w-full overflow-hidden rounded-full bg-[#dbeafe]"
+              className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-hover)]"
             >
               <div
                 style={{ width: `${uploadPercent}%` }}
@@ -393,7 +393,7 @@ export function BatchUploadPanel({
           <button
             type="submit"
             disabled={!selectedFile || Boolean(clientWarning) || isUploading}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[6px] bg-[var(--accent-primary)] px-4 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[var(--accent-primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[6px] bg-[var(--accent-primary)] px-4 text-sm font-semibold text-[var(--on-accent)] transition-colors duration-150 hover:bg-[var(--accent-primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <UploadIcon className="h-4 w-4 shrink-0" />
             <span>
@@ -420,7 +420,7 @@ export function BatchUploadPanel({
       {previewError && (
         <div
           role="alert"
-          className="mt-4 rounded-[8px] border border-[#fca5a5] bg-[#fef2f2] px-4 py-3 text-sm text-[#991b1b]"
+          className="mt-4 rounded-[8px] border border-[var(--control-border)] bg-[var(--bg-chrome)] px-4 py-3 text-sm text-[var(--ink-primary)]"
         >
           {previewError}
         </div>
@@ -447,8 +447,8 @@ export function BatchUploadPanel({
             <span
               className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
                 previewData.is_valid
-                  ? "border-[#86efac] bg-[#f0fdf4] text-[#166534]"
-                  : "border-[#fca5a5] bg-[#fef2f2] text-[#991b1b]"
+                  ? "border-[var(--border-strong)] bg-[var(--bg-chrome)] text-[var(--ink-primary)]"
+                  : "border-[var(--control-border)] bg-[var(--bg-chrome)] text-[var(--ink-primary)]"
               }`}
             >
               {previewData.is_valid
@@ -463,7 +463,7 @@ export function BatchUploadPanel({
             <div
               role="alert"
               aria-label="Duplicate file warning"
-              className="rounded-[8px] border border-[#fcd34d] bg-[#fffbeb] px-4 py-3 text-xs text-[#92400e]"
+              className="rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-chrome)] px-4 py-3 text-xs text-[var(--ink-secondary)]"
             >
               <p className="font-semibold">
                 Exact repeat upload detected (matching file SHA-256 checksum)
@@ -490,7 +490,7 @@ export function BatchUploadPanel({
                     type="button"
                     onClick={() => handleRunPreview(columnMapping)}
                     disabled={previewMutation.isPending}
-                    className="inline-flex min-h-9 items-center rounded-[6px] bg-[var(--accent-primary)] px-3 text-xs font-semibold text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
+                    className="inline-flex min-h-9 items-center rounded-[6px] bg-[var(--accent-primary)] px-3 text-xs font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
                   >
                     Apply mapping &amp; re-validate
                   </button>
@@ -554,19 +554,19 @@ export function BatchUploadPanel({
 
           {previewData.errors.length > 0 && (
             <div className="space-y-1.5">
-              <h4 className="text-xs font-semibold uppercase tracking-wide text-[#991b1b]">
+              <h4 className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-primary)]">
                 Invalid Rows &amp; Schema Errors ({previewData.errors.length}{" "}
                 shown of {formatInteger(previewData.total_errors)})
               </h4>
               <div
-                className="data-table-scroll max-h-56 overflow-y-auto rounded-[6px] border border-[#fca5a5] bg-[var(--bg-surface)]"
+                className="data-table-scroll max-h-56 overflow-y-auto rounded-[6px] border border-[var(--control-border)] bg-[var(--bg-surface)]"
                 role="region"
                 aria-label="Preview validation errors"
                 tabIndex={0}
               >
                 <table className="w-full min-w-[540px] border-collapse text-left text-xs">
                   <thead>
-                    <tr className="border-b border-[var(--border-subtle)] bg-[#fef2f2] font-semibold text-[#991b1b]">
+                    <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-chrome)] font-semibold text-[var(--ink-primary)]">
                       <th scope="col" className="w-16 px-3 py-2 text-right">
                         Row
                       </th>
@@ -609,7 +609,7 @@ export function BatchUploadPanel({
           return (
             <div
               role="status"
-              className="mt-4 rounded-[8px] border border-[#86efac] bg-[#f0fdf4] px-4 py-3 text-sm text-[#166534]"
+              className="mt-4 rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-chrome)] px-4 py-3 text-sm text-[var(--ink-primary)]"
             >
               <p className="font-semibold">
                 Batch completed: {feedback.response.filename}
@@ -628,7 +628,7 @@ export function BatchUploadPanel({
         return (
           <div
             role="status"
-            className="mt-4 rounded-[8px] border border-[#93c5fd] bg-[#eff6ff] px-4 py-3 text-sm text-[#1e40af]"
+            className="mt-4 rounded-[8px] border border-[var(--border-strong)] bg-[var(--accent-soft)] px-4 py-3 text-sm text-[var(--accent-primary)]"
           >
             <p className="font-semibold">
               Batch queued: {feedback.response.filename}
@@ -645,7 +645,7 @@ export function BatchUploadPanel({
       {feedback.kind === "delayed" && (
         <div
           role="status"
-          className="mt-4 rounded-[8px] border border-[#fcd34d] bg-[#fffbeb] px-4 py-3 text-sm text-[#92400e]"
+          className="mt-4 rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-chrome)] px-4 py-3 text-sm text-[var(--ink-secondary)]"
         >
           <p className="font-semibold">
             Batch queued with processing delay: {feedback.response.filename}
@@ -659,7 +659,7 @@ export function BatchUploadPanel({
       {feedback.kind === "validation_failed" && (
         <div
           role="alert"
-          className="mt-4 rounded-[8px] border border-[#fca5a5] bg-[#fef2f2] px-4 py-3 text-sm text-[#991b1b]"
+          className="mt-4 rounded-[8px] border border-[var(--control-border)] bg-[var(--bg-chrome)] px-4 py-3 text-sm text-[var(--ink-primary)]"
         >
           <p className="font-semibold">
             Validation failed for {feedback.filename} ({formatInteger(feedback.errorCount)}{" "}
@@ -674,7 +674,7 @@ export function BatchUploadPanel({
       {feedback.kind === "error" && (
         <div
           role="alert"
-          className="mt-4 rounded-[8px] border border-[#fca5a5] bg-[#fef2f2] px-4 py-3 text-sm text-[#991b1b]"
+          className="mt-4 rounded-[8px] border border-[var(--control-border)] bg-[var(--bg-chrome)] px-4 py-3 text-sm text-[var(--ink-primary)]"
         >
           <p className="font-semibold">{feedback.title}</p>
           <p className="mt-0.5 text-xs">{feedback.description}</p>

@@ -26,6 +26,7 @@ import {
   fetchCustomerExplanation,
   fetchCustomerProfile,
   fetchCustomers,
+  fetchFeedback,
   getReadiness,
   initializeCampaignOutcomes,
   loginWithPassword,
@@ -114,6 +115,16 @@ export function useReadiness(enabled = true) {
     enabled,
     retry: false,
     staleTime: 30_000,
+  });
+}
+
+export function useFeedbackInbox(managerId: string | undefined, page: number) {
+  return useQuery({
+    queryKey: ["feedback", managerId, page],
+    queryFn: ({ signal }) => fetchFeedback(page, signal),
+    enabled: Boolean(managerId),
+    gcTime: 0,
+    retry: shouldRetryRequest,
   });
 }
 

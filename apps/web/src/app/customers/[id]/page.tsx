@@ -91,7 +91,7 @@ export default function CustomerDetailPage() {
               action={
                 <Link
                   href="/customers"
-                  className="inline-flex h-9 items-center rounded-[6px] bg-[var(--accent-primary)] px-3.5 text-sm font-medium text-white hover:bg-[var(--accent-primary-hover)]"
+                  className="inline-flex h-9 items-center rounded-[6px] bg-[var(--accent-primary)] px-3.5 text-sm font-medium text-[var(--on-accent)] hover:bg-[var(--accent-primary-hover)]"
                 >
                   Browse all customers
                 </Link>
@@ -265,9 +265,9 @@ export default function CustomerDetailPage() {
                               <span
                                 className={
                                   pushesUp
-                                    ? "font-medium text-[#991b1b]"
+                                    ? "font-medium text-[var(--ink-primary)]"
                                     : pushesDown
-                                      ? "font-medium text-[#0f766e]"
+                                      ? "font-medium text-[var(--ink-muted)]"
                                       : "text-[var(--ink-muted)]"
                                 }
                               >
@@ -368,7 +368,7 @@ export default function CustomerDetailPage() {
                             {appearance.filename}
                             {isCurrent ? " (current)" : ""}
                           </div>
-                          <div className="mt-0.5 text-[11px] text-[var(--ink-muted)]">
+                          <div className="mt-0.5 text-xs text-[var(--ink-muted)]">
                             {formatDateTime(appearance.created_at)} ·{" "}
                             {appearance.model_version ?? "unscored"}
                           </div>

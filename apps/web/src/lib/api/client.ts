@@ -30,6 +30,8 @@ import type {
   CustomerListResponse,
   CustomerProfileResponse,
   CustomerQueryParams,
+  FeedbackCreateRequest,
+  FeedbackListResponse,
   LoginRequest,
   ModelInfoResponse,
   ReadyCheckResponse,
@@ -189,6 +191,19 @@ export async function getReadiness(
     throw new ApiRequestError(response.status, "READINESS_UNAVAILABLE", "API readiness could not be checked.");
   }
   return payload;
+}
+
+export function submitFeedback(body: FeedbackCreateRequest): Promise<void> {
+  return apiRequest<void>("/api/v1/feedback", {
+    method: "POST",
+    body,
+    skipAuthRedirect: true,
+    skipCsrf: true,
+  });
+}
+
+export function fetchFeedback(page: number, signal?: AbortSignal): Promise<FeedbackListResponse> {
+  return apiRequest<FeedbackListResponse>(`/api/v1/feedback?page=${page}`, { signal });
 }
 
 export async function loginWithPassword(

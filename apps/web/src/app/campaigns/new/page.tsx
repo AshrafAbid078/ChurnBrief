@@ -76,7 +76,7 @@ function NewCampaignContent() {
   return (
     <AppShell
       title="New Retention Campaign"
-      subtitle="Configure budget, assumed margin and horizon, snapshotted action assumptions, and whitelisted eligibility rules."
+      subtitle="Choose a scored batch, set a budget, and decide which customers can receive each offer."
       actions={
         <Link
           href="/campaigns"
@@ -127,7 +127,7 @@ function NewCampaignContent() {
           {matchedSegment && (
             <div
               role="status"
-              className="rounded-[8px] border border-[#93c5fd] bg-[#eff6ff] px-4 py-3 text-xs text-[#1e40af]"
+              className="rounded-[8px] border border-[var(--border-strong)] bg-[var(--accent-soft)] px-4 py-3 text-xs text-[var(--accent-primary)]"
             >
               Pre-filled from segment{" "}
               <span className="font-semibold">{matchedSegment.name}</span> (

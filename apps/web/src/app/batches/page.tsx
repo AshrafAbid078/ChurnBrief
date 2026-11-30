@@ -227,16 +227,16 @@ export default function BatchesPage() {
   return (
     <AppShell
       title="Uploaded Batches"
-      subtitle="Upload strict Telco CSV snapshots, monitor background scoring progress, review validation error reports, and open completed dashboards."
+      subtitle="Upload a customer CSV, check for errors, and open the dashboard when scoring finishes."
       actions={
         <div className="flex flex-wrap items-center gap-2">
           {hasActiveBatches && (
             <span
               role="status"
-              className="inline-flex min-h-11 items-center gap-2 rounded-[6px] border border-[#93c5fd] bg-[#eff6ff] px-3 text-xs font-medium text-[#1e40af]"
+              className="inline-flex min-h-11 items-center gap-2 rounded-[6px] border border-[var(--border-strong)] bg-[var(--accent-soft)] px-3 text-xs font-medium text-[var(--accent-primary)]"
             >
               <span
-                className="h-2 w-2 rounded-full bg-[#1d4ed8]"
+                className="h-2 w-2 rounded-full bg-[var(--ink-primary)]"
                 aria-hidden="true"
               />
               <span>{BATCH_UI_LABELS.pollingActive}</span>
@@ -277,7 +277,7 @@ export default function BatchesPage() {
         {retryFeedback.kind === "queued" && (
           <div
             role="status"
-            className="rounded-[10px] border border-[#86efac] bg-[#f0fdf4] px-5 py-3.5 text-sm text-[#166534]"
+            className="rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-chrome)] px-5 py-3.5 text-sm text-[var(--ink-primary)]"
           >
             <p className="font-semibold">
               Retry queued for {retryFeedback.filename}
@@ -295,7 +295,7 @@ export default function BatchesPage() {
         {retryFeedback.kind === "delayed" && (
           <div
             role="status"
-            className="rounded-[10px] border border-[#fcd34d] bg-[#fffbeb] px-5 py-3.5 text-sm text-[#92400e]"
+            className="rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-chrome)] px-5 py-3.5 text-sm text-[var(--ink-secondary)]"
           >
             <p className="font-semibold">
               Retry queued with processing delay: {retryFeedback.filename}
@@ -316,7 +316,7 @@ export default function BatchesPage() {
           <section
             role="status"
             aria-label="Queue processing delay notice"
-            className="rounded-[10px] border border-[#fcd34d] bg-[#fffbeb] px-5 py-4 text-sm text-[#92400e]"
+            className="rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-chrome)] px-5 py-4 text-sm text-[var(--ink-secondary)]"
           >
             <p className="font-semibold">
               Processing delay detected ({formatInteger(delayedQueuedBatches.length)}{" "}
@@ -424,7 +424,7 @@ export default function BatchesPage() {
                           </div>
                           {batch.status === "failed" &&
                             (batch.error_code || batch.error_message) && (
-                              <p className="mt-1 max-w-[38ch] text-xs text-[#991b1b]">
+                              <p className="mt-1 max-w-[38ch] text-xs text-[var(--ink-primary)]">
                                 {batch.error_code ? (
                                   <span className="font-mono font-semibold">
                                     {batch.error_code}:{" "}
@@ -435,7 +435,7 @@ export default function BatchesPage() {
                               </p>
                             )}
                           {batchDelayedNotice && (
-                            <p className="mt-1 max-w-[38ch] text-xs font-medium text-[#92400e]">
+                            <p className="mt-1 max-w-[38ch] text-xs font-medium text-[var(--ink-secondary)]">
                               {batchDelayedNotice}
                             </p>
                           )}
@@ -445,7 +445,7 @@ export default function BatchesPage() {
                           <div className="flex flex-col items-start gap-1">
                             <BatchStatusBadge status={batch.status} />
                             {batch.scoring_attempt > 1 && (
-                              <span className="font-mono text-[11px] tabular-nums text-[var(--ink-muted)]">
+                              <span className="font-mono text-xs tabular-nums text-[var(--ink-muted)]">
                                 Attempt {formatInteger(batch.scoring_attempt)}
                               </span>
                             )}
@@ -494,7 +494,7 @@ export default function BatchesPage() {
                             {batch.status === "completed" ? (
                               <Link
                                 href={`/dashboard?batch_id=${batch.id}`}
-                                className="inline-flex min-h-11 items-center whitespace-nowrap rounded-[6px] bg-[var(--accent-primary)] px-3 text-xs font-semibold text-white transition-colors duration-150 hover:bg-[var(--accent-primary-hover)]"
+                                className="inline-flex min-h-11 items-center whitespace-nowrap rounded-[6px] bg-[var(--accent-primary)] px-3 text-xs font-semibold text-[var(--on-accent)] transition-colors duration-150 hover:bg-[var(--accent-primary-hover)]"
                               >
                                 Open dashboard
                               </Link>
@@ -515,7 +515,7 @@ export default function BatchesPage() {
                                   type="button"
                                   onClick={() => handleToggleErrors(batch)}
                                   aria-expanded={isErrorPanelOpen}
-                                  className="inline-flex min-h-11 items-center whitespace-nowrap rounded-[6px] border border-[#fda4af] bg-[#fff1f2] px-3 text-xs font-semibold text-[#9f1239] transition-colors duration-150 hover:bg-[#ffe4e6]"
+                                  className="inline-flex min-h-11 items-center whitespace-nowrap rounded-[6px] border border-[var(--control-border)] bg-[var(--bg-chrome)] px-3 text-xs font-semibold text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--bg-hover)]"
                                 >
                                   {isErrorPanelOpen ? "Hide errors" : "View errors"}
                                 </button>
@@ -535,7 +535,7 @@ export default function BatchesPage() {
                                 type="button"
                                 onClick={() => handleRetryBatch(batch)}
                                 disabled={retryMutation.isPending}
-                                className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-[6px] border border-[#fca5a5] bg-[#fef2f2] px-3 text-xs font-semibold text-[#991b1b] transition-colors duration-150 hover:bg-[#fee2e2] disabled:cursor-not-allowed disabled:opacity-60"
+                                className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-[6px] border border-[var(--control-border)] bg-[var(--bg-chrome)] px-3 text-xs font-semibold text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--bg-hover)] disabled:cursor-not-allowed disabled:opacity-60"
                               >
                                 <RefreshIcon className="h-3.5 w-3.5 shrink-0" />
                                 <span>

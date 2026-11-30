@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import { ApiRequestError } from "@/lib/api/client";
 
-export function KpiRowSkeleton() {
+export function KpiRowSkeleton({ compact = false }: { compact?: boolean }) {
   return (
     <div
-      className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+      className={compact ? "dashboard-metrics" : "grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"}
       aria-label="Loading summary metrics"
     >
       {[0, 1, 2, 3].map((idx) => (
@@ -14,7 +14,7 @@ export function KpiRowSkeleton() {
         >
           <div className="h-3 w-28 rounded bg-[var(--bg-chrome)]" />
           <div className="mt-4 h-7 w-24 rounded bg-[var(--bg-chrome)]" />
-          <div className="mt-3 h-3 w-40 rounded bg-[var(--bg-chrome)]" />
+          <div className="mt-3 h-3 w-40 max-w-full rounded bg-[var(--bg-chrome)]" />
         </div>
       ))}
     </div>
@@ -50,16 +50,16 @@ export function StatePanel({
 }: StatePanelProps) {
   const styles =
     variant === "error"
-      ? "border-[#fca5a5] bg-[#fef2f2]"
+      ? "border-[var(--risk-high)] bg-[var(--risk-high-surface)]"
       : variant === "unavailable"
-        ? "border-[#fcd34d] bg-[#fffbeb]"
+        ? "border-[var(--risk-medium)] bg-[var(--risk-medium-surface)]"
         : "border-[var(--border-strong)] bg-[var(--bg-surface)]";
 
   const titleColor =
     variant === "error"
-      ? "text-[#991b1b]"
+      ? "text-[var(--risk-high-ink)]"
       : variant === "unavailable"
-        ? "text-[#92400e]"
+        ? "text-[var(--risk-medium-ink)]"
         : "text-[var(--ink-primary)]";
 
   return (

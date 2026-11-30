@@ -88,10 +88,10 @@ function OutcomeRowEditor({
       </td>
       <td className="px-4 py-3">
         <span
-          className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+          className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold ${
             isHoldout
-              ? "border-[#fcd34d] bg-[#fffbeb] text-[#92400e]"
-              : "border-[#93c5fd] bg-[#eff6ff] text-[#1e40af]"
+              ? "border-[var(--border-strong)] bg-[var(--bg-chrome)] text-[var(--ink-secondary)]"
+              : "border-[var(--border-strong)] bg-[var(--accent-soft)] text-[var(--accent-primary)]"
           }`}
         >
           {isHoldout ? "Holdout" : "Treatment"}
@@ -162,7 +162,7 @@ function OutcomeRowEditor({
           </span>
         )}
         {item.followup_date && (
-          <div className="mt-1 text-[11px] tabular-nums text-[var(--ink-muted)]">
+          <div className="mt-1 text-xs tabular-nums text-[var(--ink-muted)]">
             {formatDate(item.followup_date)}
           </div>
         )}
@@ -178,7 +178,7 @@ function OutcomeRowEditor({
               className="h-9 w-full min-w-[160px] rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 text-xs text-[var(--ink-primary)]"
             />
             {rowError && (
-              <p className="text-[11px] text-[#991b1b]">{rowError}</p>
+              <p className="text-xs text-[var(--ink-primary)]">{rowError}</p>
             )}
           </div>
         ) : (
@@ -365,7 +365,7 @@ export function CampaignOutcomesPanel({
                 <button
                   type="submit"
                   disabled={initMutation.isPending}
-                  className="inline-flex min-h-11 items-center rounded-[6px] bg-[var(--accent-primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
+                  className="inline-flex min-h-11 items-center rounded-[6px] bg-[var(--accent-primary)] px-4 text-sm font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
                 >
                   {initMutation.isPending
                     ? "Initializing..."
@@ -373,7 +373,7 @@ export function CampaignOutcomesPanel({
                 </button>
 
                 {initError && (
-                  <p role="alert" className="w-full text-xs text-[#991b1b]">
+                  <p role="alert" className="w-full text-xs text-[var(--ink-primary)]">
                     {initError}
                   </p>
                 )}
@@ -390,7 +390,7 @@ export function CampaignOutcomesPanel({
             {/* Cohort summary metrics */}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-[#1e40af]">
+                <p className="text-xs font-semibold uppercase tracking-wide text-[var(--accent-primary)]">
                   Treatment Cohort
                 </p>
                 <p className="mt-1.5 text-2xl font-semibold tabular-nums text-[var(--ink-primary)]">
@@ -409,7 +409,7 @@ export function CampaignOutcomesPanel({
               </div>
 
               <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-[#92400e]">
+                <p className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-secondary)]">
                   Holdout Cohort (No Outreach)
                 </p>
                 <p className="mt-1.5 text-2xl font-semibold tabular-nums text-[var(--ink-primary)]">
