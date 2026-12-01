@@ -3,28 +3,34 @@
 from __future__ import annotations
 
 import logging
+import os
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from celery import Celery
-from celery.signals import worker_init
+from celery.signals import worker_init, worker_ready
 
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
-from app.ml_runtime.loader import LoadedModelBundle, load_model_bundle
+
+if TYPE_CHECKING:
+    from app.ml_runtime.loader import LoadedModelBundle
 
 logger = logging.getLogger("churnbrief.workers")
 
 _BUNDLE_CACHE: dict[tuple[Path, str], LoadedModelBundle] = {}
 
 
-def create_celery_app(settings: Settings | None = None) -> Celery:
+def create_celery_app(
+    settings: Settings | None = None, *, load_worker_tasks: bool = True
+) -> Celery:
     """Build configured Celery instance bound to REDIS_URL with 60s reconciliation beat."""
     cfg = settings or get_settings()
     app = Celery(
         "churnbrief_workers",
         broker=cfg.redis_url,
         backend=cfg.redis_url,
-        include=["app.workers.tasks", "app.workers.reconciliation"],
+        include=(["app.workers.tasks", "app.workers.reconciliation"] if load_worker_tasks else []),
     )
     app.conf.update(
         task_serializer="json",
@@ -56,6 +62,8 @@ celery_app = create_celery_app()
 
 def get_worker_bundle(settings: Settings | None = None) -> LoadedModelBundle:
     """Load and verify the expected model bundle once per (model_dir, version) pair."""
+    from app.ml_runtime.loader import load_model_bundle
+
     cfg = settings or get_settings()
     resolved_dir = cfg.resolved_model_dir
     key = (resolved_dir, cfg.expected_model_version)
@@ -87,3 +95,11 @@ def _on_worker_init(**_kwargs: object) -> None:
         bundle.model_family,
         extra={"model_version": bundle.version},
     )
+
+
+@worker_ready.connect
+def _on_worker_ready(**_kwargs: object) -> None:
+    """Publish hosted readiness only after Celery has connected to the broker."""
+    readiness_file = os.environ.get("CHURNBRIEF_WORKER_READY_FILE")
+    if readiness_file:
+        Path(readiness_file).write_text("ok\n", encoding="utf-8")

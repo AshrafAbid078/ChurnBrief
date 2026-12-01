@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 python="${UV_PROJECT_ENVIRONMENT:-$PWD/apps/api/.venv}/bin/python"
 export PYTHONPATH="$PWD/apps/api"
+export PYTHONUNBUFFERED=1
 export OMP_NUM_THREADS=1
 export OPENBLAS_NUM_THREADS=1
 
@@ -28,15 +29,16 @@ case "${1:-}" in
     trap stop_children EXIT
     trap 'exit 0' INT TERM
 
-    celery=( "$python" -m celery -A app.workers.celery_app:celery_app )
-    "${celery[@]}" worker --pool=solo --concurrency=1 --loglevel=INFO &
+    mkdir "$runtime_dir/public"
+    CHURNBRIEF_WORKER_READY_FILE="$runtime_dir/public/health" \
+      "$python" -m celery -A app.workers.celery_app:celery_app \
+      worker --pool=solo --concurrency=1 --loglevel=INFO &
     children+=("$!")
-    "${celery[@]}" beat --schedule "$runtime_dir/celerybeat" --loglevel=INFO &
+    "$python" -m celery -A app.workers.beat_app:beat_app \
+      beat --schedule "$runtime_dir/celerybeat" --loglevel=INFO &
     children+=("$!")
 
-    # The ingress exposes a liveness file. Jobs still enter through the app's Redis broker.
-    mkdir "$runtime_dir/public"
-    printf '%s\n' 'ok' > "$runtime_dir/public/health"
+    # Celery publishes the health file when it is listening for jobs.
     "$python" -m http.server --bind 0.0.0.0 --directory "$runtime_dir/public" "${PORT:?}" &
     children+=("$!")
 

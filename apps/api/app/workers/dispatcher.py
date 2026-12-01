@@ -6,6 +6,7 @@ import logging
 import uuid
 from dataclasses import dataclass
 from threading import Lock, Thread
+from urllib.error import HTTPError
 from urllib.request import urlopen
 
 from celery import Celery
@@ -38,6 +39,8 @@ def _wake_worker(settings: Settings) -> None:
         try:
             with urlopen(f"{url.rstrip('/')}/health", timeout=120):
                 pass
+        except HTTPError as exc:
+            logger.warning("Hosted worker wake returned status=%s", exc.code)
         except (OSError, ValueError) as exc:
             logger.warning("Hosted worker wake failed error=%s", type(exc).__name__)
         finally:

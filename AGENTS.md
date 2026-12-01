@@ -367,9 +367,11 @@ Open questions or spec conflicts: ...
 
 ### 2026-12-01, Render build runtime
 
-Built: Pinned the Render Python runtime to 3.12.16 in the shared environment group. The Neon Free smoke database uses PostgreSQL 16 in Singapore and contains the migrated schema, the verified current model record, and fresh smoke-test accounts.
+Built: Pinned the Render Python runtime to 3.12.16 in the shared environment group. The Neon Free smoke database uses PostgreSQL 16 in Singapore and contains the migrated schema, the verified current model record, and fresh smoke-test accounts. Render's scheduler uses `beat_app.py` to publish the reconciliation tasks without importing their model runtime. The hosted jobs service reports healthy after Celery starts consuming. Vercel uses Node.js 24 with the user's approval.
 
-Commands run and results: The first hosted build selected Render's Python 3.14 default and could not find a 3.12 interpreter. The corrected Blueprint pins the supported Python series for both web services.
+Commands run and results: The first hosted build selected Render's Python 3.14 default and could not find a 3.12 interpreter. The corrected Blueprint deployed, and Render's API connected to Neon, Redis, and the model. The first hosted CSV was accepted and remained queued. In the subsequent local Linux test, the revised jobs service scored 25 synthetic rows and produced a dashboard summary and SHAP explanation under the 512 MiB limit. Jobs peaked at about 288 MiB. Seven worker tests passed.
+
+Skipped or deferred: Verify the revised worker on Render, verify Vercel end-to-end, and restore the existing database into a separate cloud database.
 
 Latest migration: `0004_homepage_feedback`.
 

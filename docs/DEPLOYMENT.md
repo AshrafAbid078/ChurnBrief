@@ -1,8 +1,9 @@
 # ChurnBrief cloud demo
 
-Vercel serves Next.js. Render runs one Free web service for FastAPI and one for Celery
-worker and Beat. The worker service receives a liveness request when FastAPI dispatches
-a scoring or preview job. Render Key Value supplies the Redis queue. Neon stores
+Vercel serves Next.js with Node.js 24. Render runs one Free web service for FastAPI
+and one for Celery worker and Beat. The worker service receives a request when
+FastAPI dispatches a scoring or preview job. Its health endpoint reports readiness
+after Celery connects to Render Key Value. Neon stores
 batches, predictions, campaigns and feedback in PostgreSQL.
 
 The API and worker share a model bundle through a Render secret file. Use the same
@@ -31,7 +32,7 @@ synthetic CSV for the smoke test.
 ## Connect Render and Vercel
 
 1. Import the repository in Vercel and set **Root Directory** to `apps/web`.
-   Note the project's production URL from **Domains**.
+   Use Node.js 24 and note the project's production URL from **Domains**.
 2. Choose **New → Blueprint** in the Render Dashboard. Select the ChurnBrief
    repository and a branch containing `render.yaml`. Use the same Neon
    `DATABASE_URL` for both web services and the Vercel URL for `WEB_ORIGIN`.
