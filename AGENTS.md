@@ -41,7 +41,7 @@ Mark a row `Done` only when its "Done when" commands in `build-prompt.md` pass.
 
 The P15 workspace and public site release has verification results in the [agent handoff](#2026-12-01-p15-release-checks).
 
-The cloud demo deployment configuration is prepared. Hosted verification and migration of the existing database are pending. See [DEPLOYMENT.md](docs/DEPLOYMENT.md).
+The cloud demo deployment configuration is prepared, and its isolated Neon smoke database is initialized. Hosted verification and migration of the existing database are pending. See [DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Project layout
 
@@ -364,6 +364,14 @@ Skipped or deferred: ...
 Latest migration: <revision or none>
 Open questions or spec conflicts: ...
 ```
+
+### 2026-12-01, Render build runtime
+
+Built: Pinned the Render Python runtime to 3.12.16 in the shared environment group. The Neon Free smoke database uses PostgreSQL 16 in Singapore and contains the migrated schema, the verified current model record, and fresh smoke-test accounts.
+
+Commands run and results: The first hosted build selected Render's Python 3.14 default and could not find a 3.12 interpreter. The corrected Blueprint pins the supported Python series for both web services.
+
+Latest migration: `0004_homepage_feedback`.
 
 ### 2026-12-01, Cloud demo deployment preparation
 

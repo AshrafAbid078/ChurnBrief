@@ -1,6 +1,8 @@
 envVarGroups:
   - name: churnbrief-cloud
     envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.16"
       - key: EXPECTED_MODEL_VERSION
         value: v1
       - key: COOKIE_SECURE
