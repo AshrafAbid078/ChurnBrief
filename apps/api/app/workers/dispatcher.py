@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 import uuid
 from dataclasses import dataclass
+from threading import Lock, Thread
+from urllib.request import urlopen
 
 from celery import Celery
 
@@ -14,6 +16,7 @@ logger = logging.getLogger(__name__)
 
 SCORE_BATCH_TASK_NAME = "app.workers.tasks.score_batch"
 PREVIEW_CAMPAIGN_TASK_NAME = "app.workers.tasks.preview_campaign"
+_worker_wake_lock = Lock()
 
 
 @dataclass(frozen=True, slots=True)
@@ -23,6 +26,28 @@ class DispatchResult:
     dispatched: bool
     task_id: str | None = None
     notice: str | None = None
+
+
+def _wake_worker(settings: Settings) -> None:
+    """Start an idle hosted worker without blocking the upload or preview request."""
+    url = settings.worker_wake_url
+    if not url or not _worker_wake_lock.acquire(blocking=False):
+        return
+
+    def wake() -> None:
+        try:
+            with urlopen(f"{url.rstrip('/')}/health", timeout=120):
+                pass
+        except (OSError, ValueError) as exc:
+            logger.warning("Hosted worker wake failed error=%s", type(exc).__name__)
+        finally:
+            _worker_wake_lock.release()
+
+    try:
+        Thread(target=wake, name="churnbrief-worker-wake", daemon=True).start()
+    except RuntimeError:
+        _worker_wake_lock.release()
+        logger.warning("Could not start the hosted worker wake thread")
 
 
 def _build_sender_app(redis_url: str) -> Celery:
@@ -62,6 +87,7 @@ def enqueue_batch_scoring(
     Never raises on broker failure: batch stays queued in PostgreSQL so P9
     reconciliation can dispatch it later.
     """
+    _wake_worker(settings)
     try:
         task_id = _send_task(settings, SCORE_BATCH_TASK_NAME, [str(batch_id)])
         logger.info(
@@ -92,12 +118,15 @@ def enqueue_campaign_preview(
     campaign_id: uuid.UUID, job_id: uuid.UUID, *, settings: Settings
 ) -> bool:
     """Dispatch a persisted preview; reconciliation will retry broker failures."""
+    _wake_worker(settings)
     try:
         _send_task(settings, PREVIEW_CAMPAIGN_TASK_NAME, [str(campaign_id), str(job_id)])
     except Exception as exc:
         logger.warning(
             "Campaign preview dispatch delayed campaign_id=%s job_id=%s error=%s",
-            campaign_id, job_id, type(exc).__name__,
+            campaign_id,
+            job_id,
+            type(exc).__name__,
         )
         return False
     return True

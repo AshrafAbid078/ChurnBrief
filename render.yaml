@@ -1,0 +1,64 @@
+envVarGroups:
+  - name: churnbrief-cloud
+    envVars:
+      - key: EXPECTED_MODEL_VERSION
+        value: v1
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: COOKIE_SAMESITE
+        value: lax
+
+services:
+  - type: keyvalue
+    name: churnbrief-queue
+    plan: free
+    region: singapore
+    ipAllowList: []
+    maxmemoryPolicy: noeviction
+
+  - type: web
+    name: churnbrief-jobs
+    plan: free
+    region: singapore
+    runtime: python
+    buildCommand: python -m pip install uv==0.13.9 && uv sync --project apps/api --locked --no-dev --python 3.12
+    startCommand: bash scripts/start_render.sh worker
+    healthCheckPath: /health
+    envVars:
+      - fromGroup: churnbrief-cloud
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        fromService:
+          name: churnbrief-queue
+          type: keyvalue
+          property: connectionString
+
+  - type: web
+    name: churnbrief-api
+    plan: free
+    region: singapore
+    runtime: python
+    buildCommand: python -m pip install uv==0.13.9 && uv sync --project apps/api --locked --no-dev --python 3.12
+    startCommand: bash scripts/start_render.sh api
+    healthCheckPath: /health
+    envVars:
+      - fromGroup: churnbrief-cloud
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        fromService:
+          name: churnbrief-queue
+          type: keyvalue
+          property: connectionString
+      - key: WORKER_WAKE_URL
+        fromService:
+          name: churnbrief-jobs
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: WEB_ORIGIN
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: CSRF_SECRET
+        generateValue: true

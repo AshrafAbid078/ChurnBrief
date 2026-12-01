@@ -25,6 +25,7 @@ class Settings(BaseSettings):
         default="postgresql+psycopg://churnbrief:churnbrief_dev_password@127.0.0.1:5432/churnbrief"
     )
     redis_url: str = Field(default="redis://127.0.0.1:6379/0")
+    worker_wake_url: str | None = None
     secret_key: str = Field(default="dev-only-secret-key-replace-before-any-shared-deployment")
     csrf_secret: str = Field(default="dev-only-csrf-secret-replace-before-any-shared-deployment")
     session_ttl_hours: int = Field(default=8, ge=1)

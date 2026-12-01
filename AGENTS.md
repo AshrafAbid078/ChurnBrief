@@ -41,6 +41,8 @@ Mark a row `Done` only when its "Done when" commands in `build-prompt.md` pass.
 
 The P15 workspace and public site release has verification results in the [agent handoff](#2026-12-01-p15-release-checks).
 
+The cloud demo deployment configuration is prepared. Hosted verification and migration of the existing database are pending. See [DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
 ## Project layout
 
 ```
@@ -128,6 +130,11 @@ churnbrief/
 - Data scoping: every customer, prediction and campaign query is filtered by an explicit `batch_id` (or the campaign's batch). Never return rows across batches unless the endpoint is the "appearances across uploaded batches" lookup.
 
 ## Feature map
+
+### Cloud demo
+
+- `render.yaml` configures separate native Python web services for FastAPI and Celery worker plus Beat, with Render Key Value as the Redis broker in the same region. `scripts/start_render.sh` stages the same model bundle on both systems and supervises the worker processes. When configured, the API sends a liveness request to wake the jobs service on batch scoring or queued campaign preview dispatch. Neon stores application data.
+- `scripts/render_model_bundle.py` packs the ignored active and retained model versions into a Render secret file. The normal API and worker loaders verify artifact hashes during startup. `apps/web/next.config.ts` can forward API requests to Render under the Vercel frontend origin to keep login and CSRF same-origin.
 
 ### Public documentation
 
@@ -357,6 +364,20 @@ Skipped or deferred: ...
 Latest migration: <revision or none>
 Open questions or spec conflicts: ...
 ```
+
+### 2026-12-01, Cloud demo deployment preparation
+
+Built: Added a Render Free Blueprint, Linux API and jobs launch commands, model bundle packaging for a Render secret file, and optional Vercel API rewrites. [DEPLOYMENT.md](docs/DEPLOYMENT.md) documents the smoke test and database snapshot restore.
+
+Commands run and results: The Blueprint passed Render's published JSON schema. The locked Linux install and the Next.js production build with the rewrite enabled completed. Python lint and format checks, web lint and types, six web scaffold checks, five model runtime tests, and seven worker tests passed. A local Ubuntu WSL smoke test used PostgreSQL 16 and Redis 7 with each app service limited to 512 MiB. The analyst signed in, uploaded 25 synthetic rows, and received 25 scores, the dashboard summary, and a SHAP explanation. The jobs service received its wake request. Peak memory was about 260 MiB for the API and 464 MiB for jobs, with no out-of-memory kills.
+
+Skills and tools used: PowerShell, Git, Ubuntu WSL, PostgreSQL, Redis, and the computer-use skill to check authenticated Render access and open Neon sign-in.
+
+Skipped or deferred: Hosted provisioning, an actual Render cold-start test, Vercel browser checks, and migration of the existing database.
+
+Latest migration: `0004_homepage_feedback`.
+
+Open questions or spec conflicts: None.
 
 ### 2026-12-01, P15 release checks
 
