@@ -41,7 +41,9 @@ Mark a row `Done` only when its "Done when" commands in `build-prompt.md` pass.
 
 The P15 workspace and public site release has verification results in the [agent handoff](#2026-12-01-p15-release-checks).
 
-The cloud demo deployment configuration is prepared, and its isolated Neon smoke database is initialized. Hosted verification and migration of the existing database are pending. See [DEPLOYMENT.md](docs/DEPLOYMENT.md).
+The [README](README.md) documents the live site, workspace features, technology stack, CatBoost evaluation, and local setup. Its [header](#2026-12-01-readme-header) gives readers direct access to the demo and setup.
+
+The [ChurnBrief cloud demo](https://churn-brief-eight.vercel.app/) runs on Vercel Hobby, Render Free, and Neon Free. The deployed branch is `deploy/render-smoke`. Hosted scoring and the restored database were verified. See [DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Project layout
 
@@ -138,6 +140,7 @@ churnbrief/
 
 ### Public documentation
 
+- `README.md` is the GitHub entry point for the hosted site. Its centered header links to the demo, public guide, setup, model, and deployment and shows the primary technology badges. The page directory links to feedback and sign-in. The body covers workspace roles, features, the stack by layer, model inputs and selection, calibrated holdout metrics, deployment architecture, and Windows setup.
 - `app/documentation/page.tsx` is a public guide to the workspace. It explains the analyst and manager roles, scoring and upload status, dashboard metrics, customer explanations, segments, campaign comparison and approval, pilot follow-up, model evaluation, and feedback. Homepage navigation and desktop and mobile workspace help link to `/documentation`. `PublicHeader` supplies the shared mobile menu and theme toggle. `DocumentationContents` shows the same topic links in a desktop sidebar and narrow-screen dropdown.
 
 ### Homepage feedback and password visibility
@@ -364,6 +367,60 @@ Skipped or deferred: ...
 Latest migration: <revision or none>
 Open questions or spec conflicts: ...
 ```
+
+### 2026-12-01, README header
+
+Built: Applied the supplied layout to `README.md` with a centered logo, title, short product description, five quick links, and six technology badges. The workspace directory retains the direct sign-in link.
+
+Commands run and results: Validated the relative links and heading anchors, fetched the two live header links and six badge images, and previewed the header in Chromium at 857 px and 375 px with no horizontal overflow. `git diff --check` passed.
+
+Skills and tools used: PowerShell, Python link checks, Git, and local Playwright Chromium. Badge images use Shields.io.
+
+Skipped or deferred: Published GitHub preview. This is a local documentation edit.
+
+Latest migration: `0004_homepage_feedback`.
+
+Open questions or spec conflicts: None.
+
+### 2026-12-01, README stack and model details
+
+Built: Expanded `README.md` with the technologies used at each layer and the CatBoost data, features, model selection, calibration, benchmark results, SHAP explanations, and scoring defaults.
+
+Commands run and results: Matched README dependencies to the package manifests, model values to `docs/model-report.md`, and risk cutoffs to application settings. Verified relative links and checked that the hosted API reports CatBoost as the active model. `git diff --check` passed.
+
+Skills and tools used: PowerShell, Git, Python, and the hosted readiness endpoint.
+
+Skipped or deferred: Application regression suite for this documentation update.
+
+Latest migration: `0004_homepage_feedback`.
+
+Open questions or spec conflicts: None.
+
+### 2026-12-01, README refresh
+
+Built: Rewrote `README.md` around the live product, public pages, analyst and manager workflows, model evidence, Vercel/Render/Neon architecture, and Windows setup. Kept the existing local benchmark results and linked the deployment and engineering guides.
+
+Commands run and results: Validated repository links, the brand image, and code fences. Verified the live homepage, feedback anchor, documentation, sign-in, dashboard route, and API readiness. Playwright confirmed the documentation opens publicly and the signed-out dashboard redirects to sign-in with the return path preserved.
+
+Skills and tools used: PowerShell, Python HTTP checks, Git, and local Playwright Chromium.
+
+Skipped or deferred: Full application regression suite for this documentation update.
+
+Latest migration: `0004_homepage_feedback`.
+
+Open questions or spec conflicts: None.
+
+### 2026-12-01, Hosted demo and database cutover
+
+Built: Deployed the frontend on Vercel Hobby using Node.js 24 and the API and jobs services on Render Free using Python 3.12.16. Both Render services connect to the verified, separate `churnbrief_live` database in Neon. Restored the existing snapshot and revoked the old session copies so users sign in again on the new origin.
+
+Commands run and results: The hosted API completed a 25-row synthetic batch in the separate smoke database. The dashboard summary and customer SHAP response passed. The Neon restore matched 12 batches, 7,161 customers, 7,161 predictions, 24 campaigns, and one feedback message. Verified the homepage, Documentation, analyst and manager sign-in, existing benchmark batch and explanation, campaign and feedback listings, and CSRF-protected logout through the production Vercel URL. The API readiness probe confirmed PostgreSQL, Redis, and the model. The jobs service health endpoint returned 200.
+
+Skills and tools used: Computer-use for the cloud dashboards, PostgreSQL backup and restore, and Python HTTP checks. Deployed application commit `b58e52c` on the rollout branch.
+
+Skipped or deferred: Hosted maximum-size CSV and a timed idle cold-start test.
+
+Latest migration: `0004_homepage_feedback`.
 
 ### 2026-12-01, Render build runtime
 
