@@ -41,6 +41,8 @@ Mark a row `Done` only when its "Done when" commands in `build-prompt.md` pass.
 
 The P15 workspace and public site release has verification results in the [agent handoff](#2026-12-01-p15-release-checks).
 
+The [README](README.md) documents the [live ChurnBrief demo](https://churn-brief-eight.vercel.app/), workspace features, technology stack, CatBoost evaluation, and Windows setup. The hosting configuration and deployment guide live on `deploy/render-smoke`.
+
 ## Project layout
 
 ```
@@ -131,6 +133,7 @@ churnbrief/
 
 ### Public documentation
 
+- `README.md` is the GitHub entry point for the hosted site. Its centered header links to the demo, public guide, setup, model, and deployment and shows the primary technology badges. The page directory links to feedback and sign-in. The body covers workspace roles, features, the stack by layer, model inputs and selection, calibrated holdout metrics, deployment architecture, and Windows setup.
 - `app/documentation/page.tsx` is a public guide to the workspace. It explains the analyst and manager roles, scoring and upload status, dashboard metrics, customer explanations, segments, campaign comparison and approval, pilot follow-up, model evaluation, and feedback. Homepage navigation and desktop and mobile workspace help link to `/documentation`. `PublicHeader` supplies the shared mobile menu and theme toggle. `DocumentationContents` shows the same topic links in a desktop sidebar and narrow-screen dropdown.
 
 ### Homepage feedback and password visibility
@@ -357,6 +360,20 @@ Skipped or deferred: ...
 Latest migration: <revision or none>
 Open questions or spec conflicts: ...
 ```
+
+### 2026-12-02, P16 README on main
+
+Built: Brought the P16 README updates from `c461d91` to `main`. The header links to the live demo, public documentation, local setup, model details, and the hosted deployment guide. The guide link points to the deployed branch's documentation at the source commit.
+
+Commands run and results: Checked the README's local paths, heading anchors, and deployment guide target. `git diff --check` passed.
+
+Skills and tools used: PowerShell, Git, and Python link checks.
+
+Skipped or deferred: Application regression suite for this documentation update.
+
+Latest migration: `0004_homepage_feedback`.
+
+Open questions or spec conflicts: None.
 
 ### 2026-12-01, P15 release checks
 
